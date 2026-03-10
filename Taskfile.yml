@@ -195,7 +195,6 @@ tasks:
       - |
         (cd ./frontend && npm run dev)
 
-
   backend:
     desc: "Run backend"
     cmds:
