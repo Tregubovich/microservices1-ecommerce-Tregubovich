@@ -10,7 +10,7 @@ env:
 jobs:
   ci:
     runs-on: self-hosted
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions: write-all
     steps:
       - name: Checkout
