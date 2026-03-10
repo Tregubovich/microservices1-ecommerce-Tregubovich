@@ -1,0 +1,25 @@
+package product
+
+import (
+	"errors"
+)
+
+var (
+	ErrProductNotFound = errors.New("product not found")
+)
+
+type (
+	productRepository interface {
+		// TODO
+	}
+)
+
+type productService struct {
+	productRepository productRepository
+}
+
+func NewProductService(productRepository productRepository) *productService {
+	return &productService{
+		productRepository: productRepository,
+	}
+}
