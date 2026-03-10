@@ -194,3 +194,14 @@ tasks:
     cmds:
       - |
         (cd ./frontend && npm run dev)
+
+
+  backend:
+    desc: "Run backend"
+    cmds:
+      - |
+        docker-compose \
+          -f docker-compose.yml \
+          down -v --remove-orphans || true
+
+        docker-compose -f docker-compose.yml up --build
