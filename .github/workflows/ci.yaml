@@ -100,6 +100,9 @@ jobs:
             generated
             cmd
             internal/app
+      - name: Run linter
+        run: |
+          task lint
       - name: Generate unique Compose project name
         shell: bash
         run: |

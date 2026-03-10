@@ -14,7 +14,7 @@ tasks:
         docker-compose \
           -f docker-compose.ci.yml \
           -f docker-compose.test.yml \
-          down -v --remove-orphans
+          down -v --remove-orphans || true
 
         docker-compose \
           -f docker-compose.ci.yml \
