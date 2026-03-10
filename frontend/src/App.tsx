@@ -64,7 +64,7 @@ function App() {
       <header className="sticky top-0 z-50 border-b border-white/5 bg-brand-dark/95 backdrop-blur">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 text-xl font-semibold text-white">
-            <span className="text-brand-blue">E</span>
+            <span className="text-brand-blue">Igoroutine</span>
             <span className="text-brand-orange">Shop</span>
           </Link>
           <nav className="flex items-center gap-4">
