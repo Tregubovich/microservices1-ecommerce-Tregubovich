@@ -186,6 +186,7 @@ tasks:
             export PATH="{{.LOCAL_BIN}}:${PATH}"
             export GOBIN="{{.LOCAL_BIN}}"
             go generate ./...
+            go mod tidy
           )
         done
 
