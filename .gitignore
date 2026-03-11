@@ -18,3 +18,4 @@ pkg/generated
 !Taskfile.yml
 *.lock
 !ci.yaml
+mocks
