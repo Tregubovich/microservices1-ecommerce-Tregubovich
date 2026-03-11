@@ -2,8 +2,6 @@ module github.com/igoroutine-courses/microservices.ecommerce.tests
 
 go 1.25.0
 
-replace github.com/igoroutine-courses/microservices.ecommerce.pkg => ../pkg
-
 require github.com/stretchr/testify v1.11.1
 
 require (
