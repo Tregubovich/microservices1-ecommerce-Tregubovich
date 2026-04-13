@@ -79,31 +79,76 @@ jobs:
           BRANCH="${GITHUB_HEAD_REF:-$(git rev-parse --abbrev-ref HEAD)}"
           task force-update hw="$BRANCH"
           task generate
-      - uses: gwatts/go-coverage-action@v2
-        id: coverage
+      - name: Run coverage for cart
+        id: coverage_cart
+        uses: gwatts/go-coverage-action@v2
         with:
-          working-directory: .
-          coverage-threshold: 60
+          working-directory: cart
+          notes-ref: gocoverage-cart
           fail-coverage: always
+          test-pkgs: ./...
+          cover-pkg: ./...
           cover-mode: count
-          cover-pkg: |
-            ./cart/...
-            ./loms/...
-          test-pkgs: |
-            ./cart/...
-            ./loms/...
+          coverage-threshold: 60
+          add-comment: false
           ignore-pattern: |
             \.pb\.go$
-            .json$
+            \.pb\.gw\.go$
+            \.pb\.validate\.go$
+            \.json$
             _mock\.go$
             _minimock\.go$
-            generated
-            cmd
-            internal/app
+            /pkg/
+            ^cmd/
+            /internal/app/
+      - name: Run coverage for loms
+        id: coverage_loms
+        uses: gwatts/go-coverage-action@v2
+        with:
+          working-directory: loms
+          notes-ref: gocoverage-loms
+          fail-coverage: always
+          test-pkgs: ./...
+          cover-pkg: ./...
+          cover-mode: count
+          coverage-threshold: 60
+          add-comment: false
+          ignore-pattern: |
+            \.pb\.go$
+            \.pb\.gw\.go$
+            \.pb\.validate\.go$
+            \.json$
+            _mock\.go$
+            _minimock\.go$
+            /pkg/
+            ^cmd/
+            /internal/app/
+      - name: Run coverage for notifications
+        id: coverage_notifications
+        uses: gwatts/go-coverage-action@v2
+        with:
+          working-directory: notifications
+          notes-ref: gocoverage-notifications
+          fail-coverage: always
+          test-pkgs: ./...
+          cover-pkg: ./...
+          cover-mode: count
+          coverage-threshold: 60
+          add-comment: false
+          ignore-pattern: |
+            \.pb\.go$
+            \.pb\.gw\.go$
+            \.pb\.validate\.go$
+            \.json$
+            _mock\.go$
+            _minimock\.go$
+            /pkg/
+            ^cmd/
+            /internal/app/
       - name: Run linter
         run: |
           task lint
-      - name: Generate unique Compose project name
+      - name: Generate project
         shell: bash
         run: |
           set -euo pipefail
@@ -111,7 +156,7 @@ jobs:
           REPO_NAME="$(basename "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '_')"
           echo "COMPOSE_PROJECT_NAME=${REPO_NAME}_${UNIQUE_ID}" >> "$GITHUB_ENV"
           echo "Using COMPOSE_PROJECT_NAME=${REPO_NAME}_${UNIQUE_ID}"
-      - name: Run integration tests via Docker Compose
+      - name: Run integration tests
         shell: bash
         run: |
           set -euo pipefail

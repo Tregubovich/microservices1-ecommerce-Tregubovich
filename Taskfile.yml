@@ -7,6 +7,12 @@ vars:
   GOLANGCI_LINT_VERSION: 'v1.64.5'
 
 tasks:
+  up:
+    docker-compose -f docker-compose.yml up --build -d
+
+  down:
+    docker-compose -f docker-compose.yml down -v --remove-orphans || true
+
   test:
     desc: "Run all tests"
     cmds:
@@ -53,7 +59,13 @@ tasks:
           fi
         
           echo "Running golangci-lint..."
-          "$LINT" run --config=.golangci.yaml --sort-results
+          for mod in cart loms notifications; do
+            echo " -> $mod"
+            (
+              cd "$mod"
+              "$LINT" run --config=../.golangci.yaml --sort-results ./...
+            )
+          done
         else 
           if [ ! -x "{{.LOCAL_BIN}}/golangci-lint" ]; then
             echo "golangci-lint not found. Installing..."
@@ -62,7 +74,13 @@ tasks:
           fi
         
           echo "Running golangci-lint..."
-          "{{.LOCAL_BIN}}/golangci-lint" run --config=.golangci.yaml --sort-results
+          for mod in cart loms notifications; do
+            echo " -> $mod"
+            (
+              cd "$mod"
+              "{{.LOCAL_BIN}}/golangci-lint" run --config=../.golangci.yaml --sort-results ./...
+            )
+          done
         fi
 
   repo-update:
@@ -194,7 +212,7 @@ tasks:
     desc: "Run frontend"
     cmds:
       - |
-        (cd ./frontend && npm run dev)
+        (cd ./frontend && npm install && npm run dev)
 
   backend:
     desc: "Run backend"

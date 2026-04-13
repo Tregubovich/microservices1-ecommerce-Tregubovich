@@ -1,5 +1,4 @@
 .idea
-*_test.go
 *.txt
 /bin
 /generated
@@ -11,11 +10,13 @@ README.md
 .golangci.yaml
 /docs/spec
 node_modules
+dist
 pkg/generated
 *.yaml
 *.yml
 *Dockerfile
 !Taskfile.yml
-*.lock
 !ci.yaml
 mocks
+integration-tests
+!sqlc.yaml
