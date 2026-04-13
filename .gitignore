@@ -18,5 +18,8 @@ pkg/generated
 !Taskfile.yml
 !ci.yaml
 mocks
-integration-tests
+integration-tests/*
+!integration-tests/go.mod
+!integration-tests/go.sum
+!integration-tests/.gitignore
 !sqlc.yaml
