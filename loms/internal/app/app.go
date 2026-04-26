@@ -2,28 +2,113 @@ package app
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/config"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/loms"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/product"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/stocks"
+	orderrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/order"
+	productrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/product"
+	stocksrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks"
+	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms"
+	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/product"
+	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/stocks"
+	lomssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
+	productsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
+	stockssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
+	"google.golang.org/grpc/reflection"
+
+	grpcruntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func Run(logger *zap.Logger, cfg *config.Config) {
-	// TODO
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	lomsRepo := orderrepository.NewInMemoryOrderRepository()
+	productRepo := productrepository.NewInMemoryProductRepository()
+	stocksRepo := stocksrepository.NewInMemoryStocksRepository()
+
+	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo)
+	productService := productusecase.NewProductService(productRepo)
+	stocksService := stocksusecase.NewStocksService(stocksRepo, productRepo)
+
+	lomsServer := loms.NewLomsServer(lomsService)
+	productServer := product.NewProductServer(productService)
+	stocksServer := stocks.NewStocksServer(stocksService)
+
+	api := controller.NewApi(lomsServer, productServer, stocksServer)
+	go runRest(ctx, logger, cfg)
+	go runGrpc(logger, cfg, api)
+
+	<-ctx.Done()
+	time.Sleep(time.Second)
 }
 
 func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
-	// TODO:
+	mux := grpcruntime.NewServeMux()
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 
-	// handler := corsHandler(mux)
-	// if err = http.ListenAndServe(gatewayPort, handler); err != nil {
-	//	logger.Error("gateway listen error", zap.Error(err))
-	// }
+	address := "localhost:" + cfg.GRPC.Port
+
+	err := lomssrv.RegisterLomsHandlerFromEndpoint(ctx, mux, address, opts)
+	if err != nil {
+		logger.Error("can not register grpc gateway", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	err = productsrv.RegisterProductServiceHandlerFromEndpoint(ctx, mux, address, opts)
+	if err != nil {
+		logger.Error("can not register grpc gateway", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	err = stockssrv.RegisterStocksHandlerFromEndpoint(ctx, mux, address, opts)
+	if err != nil {
+		logger.Error("can not register grpc gateway", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	gatewayPort := ":" + cfg.GRPC.GatewayPort
+	logger.Info("gateway listening at port", zap.String("port", gatewayPort))
+
+	handler := corsHandler(mux)
+	if err = http.ListenAndServe(gatewayPort, handler); err != nil {
+		logger.Error("gateway listen error", zap.Error(err))
+	}
 }
 
 func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
-	// TODO
+	port := ":" + cfg.GRPC.Port
+	lis, err := net.Listen("tcp", port)
+
+	if err != nil {
+		logger.Error("can not open tcp socket", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	s := grpc.NewServer()
+	reflection.Register(s)
+
+	lomssrv.RegisterLomsServer(s, ctrl.LomsServer)
+	productsrv.RegisterProductServiceServer(s, ctrl.ProductsServer)
+	stockssrv.RegisterStocksServer(s, ctrl.StocksServer)
+
+	logger.Info("grpc server listening at port", zap.String("port", port))
+
+	if err = s.Serve(lis); err != nil {
+		logger.Error("grpc server listen error", zap.Error(err))
+	}
 }
 
 func corsHandler(next http.Handler) http.Handler {

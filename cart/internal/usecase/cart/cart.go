@@ -20,6 +20,10 @@ type cartService struct {
 	lomsClient     lomsClient
 }
 
-func NewCartService() *cartService {
-	return &cartService{}
+func NewCartService(repository cartRepository, client productClient, loms lomsClient) *cartService {
+	return &cartService{
+		cartRepository: repository,
+		productClient:  client,
+		lomsClient:     loms,
+	}
 }
