@@ -2,28 +2,97 @@ package app
 
 import (
 	"context"
+	"net"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
+	grpcruntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
+	lomsclient "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/adapter/loms/grpc"
+	productclient "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/adapter/product/grpc"
+	stocksclient "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/adapter/stocks/grpc"
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/config"
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller"
+	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller/cart"
+	repository "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/cart"
+	usecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/cart"
+	cartsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/reflection"
 )
 
 func Run(logger *zap.Logger, cfg *config.Config) {
-	// TODO
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	repo := repository.NewInMemoryCartRepository()
+
+	lomsConnection, err := grpc.NewClient(
+		cfg.Clients.LOMSGrpcAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		logger.Fatal("Failed to create loms grpc connection", zap.Error(err))
+	}
+	lomsClient := lomsclient.NewLOMSClient(lomsConnection)
+	productClient := productclient.NewProductClient(lomsConnection)
+	stocksClient := stocksclient.NewStocksClient(lomsConnection)
+
+	service := usecase.NewCartService(repo, stocksClient, productClient, lomsClient)
+	server := cart.NewCartServer(service)
+
+	api := controller.NewApi(server)
+	go runRest(ctx, logger, cfg)
+	go runGrpc(logger, cfg, api)
+
+	<-ctx.Done()
+	time.Sleep(time.Second)
 }
 
 func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
-	// TODO:
+	mux := grpcruntime.NewServeMux()
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 
-	// handler := corsHandler(mux)
-	// if err = http.ListenAndServe(gatewayPort, handler); err != nil {
-	//	logger.Error("gateway listen error", zap.Error(err))
-	// }
+	address := "localhost:" + cfg.GRPC.Port
+
+	err := cartsrv.RegisterCartHandlerFromEndpoint(ctx, mux, address, opts)
+	if err != nil {
+		logger.Error("can not register grpc gateway", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	gatewayPort := ":" + cfg.GRPC.GatewayPort
+	logger.Info("gateway listening at port", zap.String("port", gatewayPort))
+
+	handler := corsHandler(mux)
+	if err = http.ListenAndServe(gatewayPort, handler); err != nil {
+		logger.Error("gateway listen error", zap.Error(err))
+	}
 }
 
 func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
-	// TODO
+	port := ":" + cfg.GRPC.Port
+	lis, err := net.Listen("tcp", port)
+
+	if err != nil {
+		logger.Error("can not open tcp socket", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	s := grpc.NewServer()
+	reflection.Register(s)
+
+	cartsrv.RegisterCartServer(s, ctrl.Server)
+
+	logger.Info("grpc server listening at port", zap.String("port", port))
+
+	if err = s.Serve(lis); err != nil {
+		logger.Error("grpc server listen error", zap.Error(err))
+	}
 }
 
 func corsHandler(next http.Handler) http.Handler {

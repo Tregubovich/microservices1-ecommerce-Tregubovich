@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/product"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type inMemoryProductRepository struct {
@@ -25,8 +25,8 @@ func (i *inMemoryProductRepository) Create(_ context.Context, product *entity.Pr
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	i.products[i.total] = product
 	i.total++
+	i.products[i.total] = product
 	return i.total - 1, nil
 }
 

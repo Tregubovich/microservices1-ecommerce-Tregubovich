@@ -1,29 +1,125 @@
 package cart
 
+import (
+	"context"
+
+	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/entity"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
+	"github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
+	"github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
+)
+
 type (
 	cartRepository interface {
-		// TODO
+		Add(ctx context.Context, userId int, item *entity.Item) error
+		Delete(ctx context.Context, userId int, sku int) error
+		List(ctx context.Context, userId int) ([]*entity.Item, error)
+	}
+
+	stocksClient interface {
+		GetStock(ctx context.Context, request *stocks.GetStockRequest) (*stocks.GetStockResponse, error)
 	}
 
 	productClient interface {
-		// TODO
+		GetProduct(ctx context.Context, request *product.GetProductRequest) (*product.GetProductResponse, error)
 	}
 
 	lomsClient interface {
-		// TODO
+		CreateOrder(ctx context.Context, request *loms.CreateOrderRequest) (*loms.CreateOrderResponse, error)
 	}
 )
 
 type cartService struct {
 	cartRepository cartRepository
+	stocksClient   stocksClient
 	productClient  productClient
 	lomsClient     lomsClient
 }
 
-func NewCartService(repository cartRepository, client productClient, loms lomsClient) *cartService {
+func NewCartService(repository cartRepository, stocks stocksClient, product productClient, loms lomsClient) *cartService {
 	return &cartService{
 		cartRepository: repository,
-		productClient:  client,
+		stocksClient:   stocks,
+		productClient:  product,
 		lomsClient:     loms,
 	}
+}
+
+func (c *cartService) AddItem(ctx context.Context, userId int, sku int, count int) error {
+	product, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: uint32(sku)})
+	if err != nil {
+		return xerrors.ErrProductNotFound
+	}
+	available, err := c.stocksClient.GetStock(ctx, &stocks.GetStockRequest{Sku: uint32(sku)})
+	if err != nil {
+		return xerrors.ErrProductNotFound
+	}
+	if int(available.GetCount()) < count {
+		return xerrors.ErrInsufficientStock
+	}
+	err = c.cartRepository.Add(ctx, userId, &entity.Item{
+		Sku:   sku,
+		Count: count,
+		Name:  product.Name,
+		Price: int(product.Price),
+	})
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (c *cartService) CheckoutCart(ctx context.Context, userId int) (int, error) {
+	list, err := c.ListCart(ctx, userId)
+	if err != nil {
+		return 0, err
+	}
+	portList := make([]*loms.Item, 0, len(list))
+	for _, item := range list {
+		portList = append(portList, &loms.Item{
+			Sku:   uint32(item.Sku),
+			Count: uint32(item.Count),
+		})
+	}
+	order, err := c.lomsClient.CreateOrder(ctx, &loms.CreateOrderRequest{UserId: int64(userId), Items: portList})
+	if err != nil {
+		return 0, err
+	}
+	if err := c.ClearCart(ctx, userId); err != nil {
+		return 0, err
+	}
+	return int(order.OrderId), nil
+}
+
+func (c *cartService) ClearCart(ctx context.Context, userId int) error {
+	list, err := c.ListCart(ctx, userId)
+	if err != nil {
+		return err
+	}
+	for _, item := range list {
+		if err := c.DeleteItem(ctx, userId, item.Sku); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *cartService) DeleteItem(ctx context.Context, userId int, sku int) error {
+	if _, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: uint32(sku)}); err != nil {
+		return xerrors.ErrProductNotFound
+	}
+	err := c.cartRepository.Delete(ctx, userId, sku)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (c *cartService) ListCart(ctx context.Context, userId int) ([]*entity.Item, error) {
+	list, err := c.cartRepository.List(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+	return list, nil
 }

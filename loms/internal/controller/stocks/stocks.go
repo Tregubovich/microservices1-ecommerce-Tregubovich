@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/stocks"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	stocksv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

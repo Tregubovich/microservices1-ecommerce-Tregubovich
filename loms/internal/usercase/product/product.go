@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/product"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type (

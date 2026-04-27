@@ -1,8 +1,9 @@
 package entity
 
 import (
-	"errors"
 	"time"
+
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type OrderStatus string
@@ -33,7 +34,7 @@ func NewOrder(id int, userId int, items []*Item) *Order {
 	return &Order{
 		id:        id,
 		userId:    userId,
-		status:    StatusNew,
+		status:    StatusAwaitingPayment,
 		createdAt: time.Now(),
 		updatedAt: time.Now(),
 		items:     items,
@@ -66,7 +67,7 @@ func (o *Order) Items() []*Item {
 
 func (o *Order) UpdateStatus(status OrderStatus) error {
 	if status != StatusNew && status != StatusAwaitingPayment && status != StatusFailed && status != StatusPaid && status != StatusCancelled {
-		return errors.New("invalid status")
+		return xerrors.ErrInvalidStatus
 	}
 	o.status = status
 	o.updatedAt = time.Now()

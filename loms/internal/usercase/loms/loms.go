@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/loms"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type (
@@ -38,16 +38,21 @@ func NewLomsService(
 }
 
 func (l *lomsService) Create(ctx context.Context, userId int, items []*entity.Item) (*entity.Order, error) {
-	order := entity.NewOrder(l.total, userId, items)
 	l.total++
+	order := entity.NewOrder(l.total, userId, items)
 	for _, item := range items {
 		if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Count); err != nil {
-			return nil, xerrors.ErrInsufficientStock
+			return nil, err
 		}
 	}
 
 	if err := l.orderRepository.Create(ctx, order); err != nil {
-		return nil, err
+		for _, item := range items {
+			if err := l.stocksRepository.Release(ctx, item.Sku, item.Count); err != nil {
+				return nil, err
+			}
+		}
+		return nil, xerrors.ErrOrderAlreadyExists
 	}
 	return order, nil
 }
@@ -56,6 +61,39 @@ func (l *lomsService) Get(ctx context.Context, id int) (*entity.Order, error) {
 	order, err := l.orderRepository.Get(ctx, id)
 	if err != nil {
 		return nil, xerrors.ErrOrderNotFound
+	}
+	return order, nil
+}
+
+func (l *lomsService) Pay(ctx context.Context, id int) (*entity.Order, error) {
+	order, err := l.Get(ctx, id)
+	if err != nil {
+		return nil, xerrors.ErrOrderNotFound
+	}
+	if order.Status() != entity.StatusAwaitingPayment {
+		return nil, xerrors.ErrInvalidStatus
+	}
+	if err := order.UpdateStatus(entity.StatusPaid); err != nil {
+		return nil, xerrors.ErrInvalidStatus
+	}
+	return order, nil
+}
+
+func (l *lomsService) Cancel(ctx context.Context, id int) (*entity.Order, error) {
+	order, err := l.Get(ctx, id)
+	if err != nil {
+		return nil, xerrors.ErrOrderNotFound
+	}
+	if order.Status() != entity.StatusAwaitingPayment {
+		return nil, xerrors.ErrInvalidStatus
+	}
+	if err := order.UpdateStatus(entity.StatusPaid); err != nil {
+		return nil, xerrors.ErrInvalidStatus
+	}
+	for _, item := range order.Items() {
+		if err := l.stocksRepository.Release(ctx, item.Sku, item.Count); err != nil {
+			return nil, err
+		}
 	}
 	return order, nil
 }

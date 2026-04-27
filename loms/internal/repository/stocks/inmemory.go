@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/stocks"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type inMemoryStocksRepository struct {
@@ -38,7 +38,7 @@ func (i *inMemoryStocksRepository) Set(_ context.Context, sku int, count int) er
 	return nil
 }
 
-func (i *inMemoryStocksRepository) Reserve(ctx context.Context, sku int, count int) error {
+func (i *inMemoryStocksRepository) Reserve(_ context.Context, sku int, count int) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
@@ -53,7 +53,7 @@ func (i *inMemoryStocksRepository) Reserve(ctx context.Context, sku int, count i
 	return nil
 }
 
-func (i *inMemoryStocksRepository) Release(ctx context.Context, sku int, count int) error {
+func (i *inMemoryStocksRepository) Release(_ context.Context, sku int, count int) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 

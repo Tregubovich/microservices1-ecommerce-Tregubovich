@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors/product"
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	productv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -14,7 +14,7 @@ import (
 type (
 	productService interface {
 		CreateProduct(ctx context.Context, product *entity.Product) (int, error)
-		GetProduct(ctx context.Context, id int) (*entity.Product, error)
+		GetProduct(ctx context.Context, sku int) (*entity.Product, error)
 	}
 )
 

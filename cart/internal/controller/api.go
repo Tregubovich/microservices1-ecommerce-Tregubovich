@@ -1,7 +1,16 @@
 package controller
 
-type API struct{}
+import (
+	cartsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
+)
 
-func New() *API {
-	return &API{}
+type API struct {
+	cartsrv.UnimplementedCartServer
+	Server cartsrv.CartServer
+}
+
+func NewApi(server cartsrv.CartServer) *API {
+	return &API{
+		Server: server,
+	}
 }
