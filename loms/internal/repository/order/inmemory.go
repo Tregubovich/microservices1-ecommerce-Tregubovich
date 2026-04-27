@@ -10,12 +10,12 @@ import (
 
 type inMemoryOrderRepository struct {
 	mu     sync.RWMutex
-	orders map[int]*entity.Order
+	orders map[int64]*entity.Order
 }
 
 func NewInMemoryOrderRepository() *inMemoryOrderRepository {
 	return &inMemoryOrderRepository{
-		orders: make(map[int]*entity.Order),
+		orders: make(map[int64]*entity.Order),
 	}
 }
 
@@ -30,7 +30,7 @@ func (i *inMemoryOrderRepository) Create(_ context.Context, order *entity.Order)
 	return nil
 }
 
-func (i *inMemoryOrderRepository) Get(_ context.Context, id int) (*entity.Order, error) {
+func (i *inMemoryOrderRepository) Get(_ context.Context, id int64) (*entity.Order, error) {
 	i.mu.RLock()
 	defer i.mu.RUnlock()
 

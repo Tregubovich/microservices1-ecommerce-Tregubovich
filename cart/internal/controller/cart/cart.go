@@ -6,33 +6,25 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/entity"
 )
 
-// TODO: mocks
-
+//go:generate mockgen -source=cart.go -destination=mocks/cart_mock.go -package=mocks
 type (
-	//ItemService interface {
-	//
-	//}
-
 	CartService interface {
-		AddItem(ctx context.Context, userId int, sku int, count int) error
-		CheckoutCart(ctx context.Context, userId int) (int, error)
-		ClearCart(ctx context.Context, userId int) error
-		DeleteItem(ctx context.Context, userId int, sku int) error
-		ListCart(ctx context.Context, userId int) ([]*entity.Item, error)
+		AddItem(ctx context.Context, userId int64, sku uint32, count uint32) error
+		CheckoutCart(ctx context.Context, userId int64) (int64, error)
+		ClearCart(ctx context.Context, userId int64) error
+		DeleteItem(ctx context.Context, userId int64, sku uint32) error
+		ListCart(ctx context.Context, userId int64) ([]*entity.Item, error)
 	}
 )
 
 type cartServer struct {
-	//itemService ItemService
 	cartService CartService
 }
 
 func NewCartServer(
-	//itemService ItemService,
 	cartService CartService,
 ) *cartServer {
 	return &cartServer{
-		//itemService: itemService,
 		cartService: cartService,
 	}
 }

@@ -11,10 +11,11 @@ import (
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
 
+//go:generate mockgen -source=stocks.go -destination=mocks/stocks_mock.go -package=mocks
 type (
 	stocksService interface {
-		GetStock(ctx context.Context, sku int) (int, error)
-		SetStock(ctx context.Context, sku int, count int) error
+		GetStock(ctx context.Context, sku uint32) (uint64, error)
+		SetStock(ctx context.Context, sku uint32, count uint64) error
 	}
 )
 
@@ -32,7 +33,7 @@ func (s *stocksServer) GetStock(ctx context.Context, request *stocksv1.GetStockR
 	if err := request.ValidateAll(); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
-	count, err := s.stocksService.GetStock(ctx, int(request.GetSku()))
+	count, err := s.stocksService.GetStock(ctx, request.GetSku())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrProductNotFound) {
 			return nil, status.Errorf(codes.NotFound, err.Error())
@@ -46,7 +47,7 @@ func (s *stocksServer) SetStock(ctx context.Context, request *stocksv1.SetStockR
 	if err := request.ValidateAll(); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
-	err := s.stocksService.SetStock(ctx, int(request.GetSku()), int(request.GetCount()))
+	err := s.stocksService.SetStock(ctx, request.GetSku(), request.GetCount())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}

@@ -2,6 +2,7 @@ package loms
 
 import (
 	"context"
+	"errors"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
@@ -10,21 +11,21 @@ import (
 type (
 	orderRepository interface {
 		Create(ctx context.Context, order *entity.Order) error
-		Get(ctx context.Context, id int) (*entity.Order, error)
+		Get(ctx context.Context, id int64) (*entity.Order, error)
 	}
 
 	stocksRepository interface {
-		Get(ctx context.Context, sku int) (int, error)
-		Set(ctx context.Context, sku int, count int) error
-		Reserve(ctx context.Context, sku int, count int) error
-		Release(ctx context.Context, sku int, count int) error
+		Get(ctx context.Context, sku uint32) (uint64, error)
+		Set(ctx context.Context, sku uint32, count uint64) error
+		Reserve(ctx context.Context, sku uint32, count uint32) error
+		Release(ctx context.Context, sku uint32, count uint32) error
 	}
 )
 
 type lomsService struct {
 	orderRepository  orderRepository
 	stocksRepository stocksRepository
-	total            int
+	nextId           int64
 }
 
 func NewLomsService(
@@ -37,13 +38,17 @@ func NewLomsService(
 	}
 }
 
-func (l *lomsService) Create(ctx context.Context, userId int, items []*entity.Item) (*entity.Order, error) {
-	l.total++
-	order := entity.NewOrder(l.total, userId, items)
+func (l *lomsService) Create(ctx context.Context, userId int64, items []*entity.Item) (*entity.Order, error) {
+	l.nextId++
+	order := entity.NewOrder(l.nextId, userId, items)
 	for _, item := range items {
 		if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Count); err != nil {
 			return nil, err
 		}
+	}
+
+	if o, _ := l.orderRepository.Get(ctx, order.ID()); o != nil {
+		return nil, xerrors.ErrOrderAlreadyExists
 	}
 
 	if err := l.orderRepository.Create(ctx, order); err != nil {
@@ -52,43 +57,27 @@ func (l *lomsService) Create(ctx context.Context, userId int, items []*entity.It
 				return nil, err
 			}
 		}
-		return nil, xerrors.ErrOrderAlreadyExists
+		return nil, err
 	}
 	return order, nil
 }
 
-func (l *lomsService) Get(ctx context.Context, id int) (*entity.Order, error) {
+func (l *lomsService) Get(ctx context.Context, id int64) (*entity.Order, error) {
 	order, err := l.orderRepository.Get(ctx, id)
 	if err != nil {
-		return nil, xerrors.ErrOrderNotFound
+		return nil, errors.Join(xerrors.ErrOrderNotFound, err)
 	}
 	return order, nil
 }
 
-func (l *lomsService) Pay(ctx context.Context, id int) (*entity.Order, error) {
-	order, err := l.Get(ctx, id)
-	if err != nil {
-		return nil, xerrors.ErrOrderNotFound
-	}
-	if order.Status() != entity.StatusAwaitingPayment {
-		return nil, xerrors.ErrInvalidStatus
-	}
-	if err := order.UpdateStatus(entity.StatusPaid); err != nil {
-		return nil, xerrors.ErrInvalidStatus
-	}
-	return order, nil
+func (l *lomsService) Pay(ctx context.Context, id int64) (*entity.Order, error) {
+	return l.UpdateStatus(ctx, id, entity.StatusPaid)
 }
 
-func (l *lomsService) Cancel(ctx context.Context, id int) (*entity.Order, error) {
-	order, err := l.Get(ctx, id)
+func (l *lomsService) Cancel(ctx context.Context, id int64) (*entity.Order, error) {
+	order, err := l.UpdateStatus(ctx, id, entity.StatusCancelled)
 	if err != nil {
-		return nil, xerrors.ErrOrderNotFound
-	}
-	if order.Status() != entity.StatusAwaitingPayment {
-		return nil, xerrors.ErrInvalidStatus
-	}
-	if err := order.UpdateStatus(entity.StatusPaid); err != nil {
-		return nil, xerrors.ErrInvalidStatus
+		return nil, err
 	}
 	for _, item := range order.Items() {
 		if err := l.stocksRepository.Release(ctx, item.Sku, item.Count); err != nil {
@@ -98,13 +87,16 @@ func (l *lomsService) Cancel(ctx context.Context, id int) (*entity.Order, error)
 	return order, nil
 }
 
-func (l *lomsService) UpdateStatus(ctx context.Context, id int, status entity.OrderStatus) (*entity.Order, error) {
+func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) (*entity.Order, error) {
 	order, err := l.Get(ctx, id)
 	if err != nil {
-		return nil, xerrors.ErrOrderNotFound
+		return nil, errors.Join(xerrors.ErrOrderNotFound, err)
+	}
+	if order.Status() != entity.StatusAwaitingPayment {
+		return nil, xerrors.ErrInvalidStatus
 	}
 	if err := order.UpdateStatus(status); err != nil {
-		return nil, xerrors.ErrInvalidStatus
+		return nil, errors.Join(xerrors.ErrInvalidStatus, err)
 	}
 	return order, nil
 }

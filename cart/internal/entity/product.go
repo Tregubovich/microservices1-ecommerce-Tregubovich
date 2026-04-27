@@ -1,8 +1,8 @@
 package entity
 
 type Item struct {
-	Sku   int
-	Count int
+	Sku   uint32
+	Count uint32
 	Name  string
-	Price int
+	Price uint32
 }

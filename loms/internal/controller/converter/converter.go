@@ -32,8 +32,8 @@ func ToItems(items []*loms.Item) []*entity.Item {
 	newItems := make([]*entity.Item, len(items))
 	for i, item := range items {
 		newItems[i] = &entity.Item{
-			Sku:   int(item.GetSku()),
-			Count: int(item.GetCount()),
+			Sku:   item.GetSku(),
+			Count: item.GetCount(),
 		}
 	}
 	return newItems
@@ -43,8 +43,8 @@ func FromItems(items []*entity.Item) []*loms.Item {
 	newItems := make([]*loms.Item, len(items))
 	for i, item := range items {
 		newItems[i] = &loms.Item{
-			Sku:   uint32(item.Sku),
-			Count: uint32(item.Count),
+			Sku:   item.Sku,
+			Count: item.Count,
 		}
 	}
 	return newItems

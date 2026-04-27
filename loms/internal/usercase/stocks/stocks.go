@@ -2,6 +2,7 @@ package stocks
 
 import (
 	"context"
+	"errors"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
@@ -9,13 +10,12 @@ import (
 
 type (
 	stocksRepository interface {
-		Get(ctx context.Context, sku int) (int, error)
-		Set(ctx context.Context, sku int, count int) error
+		Get(ctx context.Context, sku uint32) (uint64, error)
+		Set(ctx context.Context, sku uint32, count uint64) error
 	}
 
 	productRepository interface {
-		Create(ctx context.Context, product *entity.Product) (int, error)
-		Get(ctx context.Context, sku int) (*entity.Product, error)
+		Get(ctx context.Context, sku uint32) (*entity.Product, error)
 	}
 )
 
@@ -31,17 +31,17 @@ func NewStocksService(stocksRepository stocksRepository, productRepository produ
 	}
 }
 
-func (s *stocksService) GetStock(ctx context.Context, sku int) (int, error) {
+func (s *stocksService) GetStock(ctx context.Context, sku uint32) (uint64, error) {
 	count, err := s.stocksRepository.Get(ctx, sku)
 	if err != nil {
-		return 0, xerrors.ErrProductNotFound
+		return 0, errors.Join(xerrors.ErrProductNotFound, err)
 	}
 	return count, nil
 }
 
-func (s *stocksService) SetStock(ctx context.Context, sku int, count int) error {
+func (s *stocksService) SetStock(ctx context.Context, sku uint32, count uint64) error {
 	if _, err := s.productRepository.Get(ctx, sku); err != nil {
-		return xerrors.ErrProductNotFound
+		return errors.Join(xerrors.ErrProductNotFound, err)
 	}
 	return s.stocksRepository.Set(ctx, sku, count)
 }

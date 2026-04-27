@@ -10,33 +10,33 @@ import (
 
 type inMemoryProductRepository struct {
 	mu       sync.RWMutex
-	products map[int]*entity.Product
-	total    int
+	products map[uint32]*entity.Product
 }
 
 func NewInMemoryProductRepository() *inMemoryProductRepository {
 	return &inMemoryProductRepository{
-		products: make(map[int]*entity.Product),
-		total:    0,
+		products: make(map[uint32]*entity.Product),
 	}
 }
 
-func (i *inMemoryProductRepository) Create(_ context.Context, product *entity.Product) (int, error) {
+func (i *inMemoryProductRepository) Create(_ context.Context, product *entity.Product) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	i.total++
-	i.products[i.total] = product
-	return i.total - 1, nil
+	if _, ok := i.products[product.Sku]; ok {
+		return xerrors.ErrSkuAlreadyInUse
+	}
+	i.products[product.Sku] = product
+	return nil
 }
 
-func (i *inMemoryProductRepository) Get(_ context.Context, sku int) (*entity.Product, error) {
+func (i *inMemoryProductRepository) Get(_ context.Context, sku uint32) (*entity.Product, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	_, ok := i.products[sku]
-	if !ok {
+	product, ok := i.products[sku]
+	if !ok || sku != product.Sku {
 		return nil, xerrors.ErrProductNotFound
 	}
-	return i.products[sku], nil
+	return product, nil
 }

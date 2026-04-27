@@ -12,21 +12,21 @@ func (c *cartServer) ListCart(request *cartv1.ListCartRequest, server cartv1.Car
 		return status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
 
-	list, err := c.cartService.ListCart(server.Context(), int(request.GetUserId()))
+	list, err := c.cartService.ListCart(server.Context(), request.GetUserId())
 	if err != nil {
 		return status.Errorf(codes.Internal, "internal error: %v", err.Error())
 	}
 
-	totalPrice := 0
+	if len(list) == 0 {
+		return nil
+	}
+	totalPrice := uint32(0)
 	for _, item := range list {
 		totalPrice += item.Price * item.Count
 	}
 	response := &cartv1.ListCartResponse{
 		Items:      converter.FromItems(list),
-		TotalPrice: uint32(totalPrice),
+		TotalPrice: totalPrice,
 	}
-	if err := server.Send(response); err != nil {
-		return err
-	}
-	return nil
+	return server.Send(response)
 }

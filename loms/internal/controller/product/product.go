@@ -11,10 +11,11 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+//go:generate mockgen -source=product.go -destination=mocks/product_mock.go -package=mocks
 type (
 	productService interface {
-		CreateProduct(ctx context.Context, product *entity.Product) (int, error)
-		GetProduct(ctx context.Context, sku int) (*entity.Product, error)
+		CreateProduct(ctx context.Context, name string, price uint32) (uint32, error)
+		GetProduct(ctx context.Context, sku uint32) (*entity.Product, error)
 	}
 )
 
@@ -33,15 +34,11 @@ func (p productServer) CreateProduct(ctx context.Context, request *productv1.Cre
 		return nil, status.Errorf(codes.InvalidArgument, "validation failed: %v", err)
 	}
 
-	product := &entity.Product{
-		Name:  request.GetName(),
-		Price: uint(request.GetPrice()),
-	}
-	sku, err := p.productService.CreateProduct(ctx, product)
+	sku, err := p.productService.CreateProduct(ctx, request.GetName(), request.GetPrice())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
-	return &productv1.CreateProductResponse{Sku: uint32(sku)}, nil
+	return &productv1.CreateProductResponse{Sku: sku}, nil
 }
 
 func (p productServer) GetProduct(ctx context.Context, request *productv1.GetProductRequest) (*productv1.GetProductResponse, error) {
@@ -49,7 +46,7 @@ func (p productServer) GetProduct(ctx context.Context, request *productv1.GetPro
 		return nil, status.Errorf(codes.InvalidArgument, "validation failed: %v", err)
 	}
 
-	result, err := p.productService.GetProduct(ctx, int(request.GetSku()))
+	result, err := p.productService.GetProduct(ctx, request.GetSku())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrProductNotFound) {
 			return nil, status.Errorf(codes.NotFound, "product not found")

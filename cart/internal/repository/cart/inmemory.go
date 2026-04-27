@@ -10,16 +10,16 @@ import (
 
 type inMemoryCartRepository struct {
 	mu    sync.RWMutex
-	carts map[int]*entity.Cart
+	carts map[int64]*entity.Cart
 }
 
 func NewInMemoryCartRepository() *inMemoryCartRepository {
 	return &inMemoryCartRepository{
-		carts: make(map[int]*entity.Cart),
+		carts: make(map[int64]*entity.Cart),
 	}
 }
 
-func (i *inMemoryCartRepository) Add(_ context.Context, userId int, item *entity.Item) error {
+func (i *inMemoryCartRepository) Add(_ context.Context, userId int64, item *entity.Item) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
@@ -33,7 +33,7 @@ func (i *inMemoryCartRepository) Add(_ context.Context, userId int, item *entity
 	return nil
 }
 
-func (i *inMemoryCartRepository) Delete(_ context.Context, userId int, sku int) error {
+func (i *inMemoryCartRepository) Delete(_ context.Context, userId int64, sku uint32) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
@@ -46,7 +46,7 @@ func (i *inMemoryCartRepository) Delete(_ context.Context, userId int, sku int) 
 	return nil
 }
 
-func (i *inMemoryCartRepository) List(_ context.Context, userId int) ([]*entity.Item, error) {
+func (i *inMemoryCartRepository) List(_ context.Context, userId int64) ([]*entity.Item, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 

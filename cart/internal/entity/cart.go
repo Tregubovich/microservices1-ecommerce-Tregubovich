@@ -3,11 +3,11 @@ package entity
 import xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
 
 type Cart struct {
-	products map[int]*Item
+	products map[uint32]*Item
 }
 
 func NewCart(list []*Item) *Cart {
-	products := make(map[int]*Item)
+	products := make(map[uint32]*Item)
 	for _, item := range list {
 		products[item.Sku] = item
 	}
@@ -29,11 +29,11 @@ func (c *Cart) AddItem(newItem *Item) error {
 	return nil
 }
 
-func (c *Cart) RemoveItem(sku int) {
+func (c *Cart) RemoveItem(sku uint32) {
 	delete(c.products, sku)
 }
 
-func (c *Cart) In(sku int) bool {
+func (c *Cart) In(sku uint32) bool {
 	_, ok := c.products[sku]
 	return ok
 }

@@ -14,7 +14,7 @@ func (c *cartServer) ClearCart(ctx context.Context, request *cartv1.ClearCartReq
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
 
-	err := c.cartService.ClearCart(ctx, int(request.GetUserId()))
+	err := c.cartService.ClearCart(ctx, request.GetUserId())
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err.Error())
 	}

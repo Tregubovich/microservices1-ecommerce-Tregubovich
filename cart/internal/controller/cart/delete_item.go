@@ -16,7 +16,7 @@ func (c *cartServer) DeleteItem(ctx context.Context, request *cartv1.DeleteItemR
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
 
-	err := c.cartService.DeleteItem(ctx, int(request.GetUserId()), int(request.GetSku()))
+	err := c.cartService.DeleteItem(ctx, request.GetUserId(), request.GetSku())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrProductNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())

@@ -38,6 +38,11 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	if err != nil {
 		logger.Fatal("Failed to create loms grpc connection", zap.Error(err))
 	}
+
+	defer func(conn *grpc.ClientConn) {
+		_ = conn.Close()
+	}(lomsConnection)
+
 	lomsClient := lomsclient.NewLOMSClient(lomsConnection)
 	productClient := productclient.NewProductClient(lomsConnection)
 	stocksClient := stocksclient.NewStocksClient(lomsConnection)

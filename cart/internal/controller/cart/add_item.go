@@ -16,7 +16,7 @@ func (c *cartServer) AddItem(ctx context.Context, request *cartv1.AddItemRequest
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
 
-	err := c.cartService.AddItem(ctx, int(request.GetUserId()), int(request.GetSku()), int(request.GetCount()))
+	err := c.cartService.AddItem(ctx, request.GetUserId(), request.GetSku(), request.GetCount())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrProductNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())

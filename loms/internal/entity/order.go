@@ -17,20 +17,20 @@ const (
 )
 
 type Item struct {
-	Sku   int
-	Count int
+	Sku   uint32
+	Count uint32
 }
 
 type Order struct {
-	id        int
-	userId    int
+	id        int64
+	userId    int64
 	status    OrderStatus
 	createdAt time.Time
 	updatedAt time.Time
 	items     []*Item
 }
 
-func NewOrder(id int, userId int, items []*Item) *Order {
+func NewOrder(id int64, userId int64, items []*Item) *Order {
 	return &Order{
 		id:        id,
 		userId:    userId,
@@ -41,11 +41,11 @@ func NewOrder(id int, userId int, items []*Item) *Order {
 	}
 }
 
-func (o *Order) ID() int {
+func (o *Order) ID() int64 {
 	return o.id
 }
 
-func (o *Order) UserID() int {
+func (o *Order) UserID() int64 {
 	return o.userId
 }
 
