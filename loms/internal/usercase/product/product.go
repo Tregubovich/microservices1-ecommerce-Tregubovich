@@ -13,16 +13,26 @@ type (
 		Create(ctx context.Context, product *entity.Product) error
 		Get(ctx context.Context, sku uint32) (*entity.Product, error)
 	}
+
+	transactor interface {
+		WithTx(ctx context.Context, f func(ctx context.Context) error) error
+	}
 )
 
 type productService struct {
 	productRepository productRepository
-	nextSku           uint32
+	transactor        transactor
+
+	nextSku uint32
 }
 
-func NewProductService(productRepository productRepository) *productService {
+func NewProductService(
+	productRepository productRepository,
+	transactor transactor,
+) *productService {
 	return &productService{
 		productRepository: productRepository,
+		transactor:        transactor,
 	}
 }
 
@@ -33,9 +43,16 @@ func (p *productService) CreateProduct(ctx context.Context, name string, price u
 		Name:  name,
 		Price: price,
 	}
-	if err := p.productRepository.Create(ctx, product); err != nil {
+	err := p.transactor.WithTx(ctx, func(ctx context.Context) error {
+		if err := p.productRepository.Create(ctx, product); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		return 0, err
 	}
+
 	return product.Sku, nil
 }
 

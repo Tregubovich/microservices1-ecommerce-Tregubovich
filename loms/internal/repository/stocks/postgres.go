@@ -3,21 +3,40 @@ package stocks
 import (
 	"context"
 
+	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	sqlc "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks/sqlc"
+	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
+	"github.com/jackc/pgx/v5"
+)
+
+type (
+	DB interface {
+		Begin(ctx context.Context) (pgx.Tx, error)
+		sqlc.DBTX
+	}
 )
 
 type postgresStocksRepository struct {
 	queries *sqlc.Queries
+	db      DB
 }
 
-func NewPostgresStocksRepository(db sqlc.DBTX) *postgresStocksRepository {
+func NewPostgresStocksRepository(db DB) *postgresStocksRepository {
 	return &postgresStocksRepository{
 		queries: sqlc.New(db),
+		db:      db,
 	}
 }
 
+func (r *postgresStocksRepository) getQueries(ctx context.Context) *sqlc.Queries {
+	if tx, err := transactor.ExtractTx(ctx); err == nil {
+		return sqlc.New(tx)
+	}
+	return r.queries
+}
+
 func (p *postgresStocksRepository) Get(ctx context.Context, sku uint32) (uint64, error) {
-	count, err := p.queries.Get(ctx, int32(sku))
+	count, err := p.getQueries(ctx).Get(ctx, int32(sku))
 	if err != nil {
 		return 0, err
 	}
@@ -25,7 +44,7 @@ func (p *postgresStocksRepository) Get(ctx context.Context, sku uint32) (uint64,
 }
 
 func (p *postgresStocksRepository) Set(ctx context.Context, sku uint32, count uint64) error {
-	err := p.queries.Set(ctx, sqlc.SetParams{
+	err := p.getQueries(ctx).Set(ctx, sqlc.SetParams{
 		Sku:   int32(sku),
 		Count: int64(count),
 	})
@@ -33,15 +52,21 @@ func (p *postgresStocksRepository) Set(ctx context.Context, sku uint32, count ui
 }
 
 func (p *postgresStocksRepository) Reserve(ctx context.Context, sku uint32, count uint32) error {
-	_, err := p.queries.Reserve(ctx, sqlc.ReserveParams{
+	rows, err := p.getQueries(ctx).Reserve(ctx, sqlc.ReserveParams{
 		Sku:   int32(sku),
 		Count: int64(count),
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return xerrors.ErrInsufficientStock
+	}
+	return nil
 }
 
 func (p *postgresStocksRepository) Release(ctx context.Context, sku uint32, count uint32) error {
-	_, err := p.queries.Release(ctx, sqlc.ReleaseParams{
+	_, err := p.getQueries(ctx).Release(ctx, sqlc.ReleaseParams{
 		Sku:   int32(sku),
 		Count: int64(count),
 	})

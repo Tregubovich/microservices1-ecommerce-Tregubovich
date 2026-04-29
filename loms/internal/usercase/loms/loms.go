@@ -22,21 +22,30 @@ type (
 		Reserve(ctx context.Context, sku uint32, count uint32) error
 		Release(ctx context.Context, sku uint32, count uint32) error
 	}
+
+	transactor interface {
+		WithTx(ctx context.Context, f func(ctx context.Context) error) error
+	}
 )
 
 type lomsService struct {
 	orderRepository  orderRepository
 	stocksRepository stocksRepository
-	nextId           int64
+	transactor       transactor
+
+	nextId int64
 }
 
 func NewLomsService(
 	orderRepository orderRepository,
 	stocksRepository stocksRepository,
+	transactor transactor,
 ) *lomsService {
 	return &lomsService{
 		orderRepository:  orderRepository,
 		stocksRepository: stocksRepository,
+		nextId:           0,
+		transactor:       transactor,
 	}
 }
 
@@ -51,24 +60,27 @@ func (l *lomsService) Create(ctx context.Context, userId int64, items []*entity.
 		UpdatedAt: curTime,
 		Items:     items,
 	}
-	for _, item := range items {
-		if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Amount); err != nil {
-			return nil, err
-		}
-	}
 
-	if o, _ := l.orderRepository.Get(ctx, order.ID); o != nil {
-		return nil, xerrors.ErrOrderAlreadyExists
-	}
-
-	if err := l.orderRepository.Create(ctx, order); err != nil {
+	err := l.transactor.WithTx(ctx, func(ctx context.Context) error {
 		for _, item := range items {
-			if err := l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
-				return nil, err
+			if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Amount); err != nil {
+				return err
 			}
 		}
+
+		if o, _ := l.orderRepository.Get(ctx, order.ID); o != nil {
+			return xerrors.ErrOrderAlreadyExists
+		}
+
+		if err := l.orderRepository.Create(ctx, order); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
+
 	return order, nil
 }
 
@@ -89,11 +101,19 @@ func (l *lomsService) Cancel(ctx context.Context, id int64) (*entity.Order, erro
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range order.Items {
-		if err := l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
-			return nil, err
+
+	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
+		for _, item := range order.Items {
+			if err := l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
+				return err
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
+
 	return order, nil
 }
 
@@ -102,8 +122,18 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 	if err != nil {
 		return nil, errors.Join(xerrors.ErrOrderNotFound, err)
 	}
+
 	if order.Status != entity.StatusAwaitingPayment {
 		return nil, xerrors.ErrInvalidStatus
 	}
-	return order, l.orderRepository.UpdateStatus(ctx, id, status)
+
+	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
+		err := l.orderRepository.UpdateStatus(ctx, id, status)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return order, nil
 }

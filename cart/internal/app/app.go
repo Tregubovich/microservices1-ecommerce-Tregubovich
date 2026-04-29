@@ -17,6 +17,7 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller"
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller/cart"
 	repository "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/cart"
+	transactor "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/transactor"
 	usecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/cart"
 	db "github.com/igoroutine-courses/microservices.ecommerce.cart/migrations"
 	cartsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
@@ -42,7 +43,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	db.SetupPostgres(dbPool, logger)
 
-	repo := repository.NewInMemoryCartRepository()
+	repo := repository.NewPostgresCartRepository(dbPool)
 
 	lomsConnection, err := grpc.NewClient(
 		cfg.Clients.LOMSGrpcAddr,
@@ -52,15 +53,17 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 		logger.Fatal("Failed to create loms grpc connection", zap.Error(err))
 	}
 
-	defer func(conn *grpc.ClientConn) {
-		_ = conn.Close()
-	}(lomsConnection)
+	defer func() {
+		lomsConnection.Close()
+	}()
 
 	lomsClient := lomsclient.NewLOMSClient(lomsConnection)
 	productClient := productclient.NewProductClient(lomsConnection)
 	stocksClient := stocksclient.NewStocksClient(lomsConnection)
 
-	service := usecase.NewCartService(repo, stocksClient, productClient, lomsClient)
+	transactor := transactor.NewTransactor(dbPool)
+
+	service := usecase.NewCartService(repo, stocksClient, productClient, lomsClient, transactor)
 	server := cart.NewCartServer(service)
 
 	api := controller.NewApi(server)

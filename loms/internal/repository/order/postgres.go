@@ -6,21 +6,39 @@ import (
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	sqlc "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/order/sqlc"
+	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+)
+
+type (
+	DB interface {
+		Begin(ctx context.Context) (pgx.Tx, error)
+		sqlc.DBTX
+	}
 )
 
 type postgresOrderRepository struct {
 	queries *sqlc.Queries
+	db      DB
 }
 
-func NewPostgresOrderRepository(db sqlc.DBTX) *postgresOrderRepository {
+func NewPostgresOrderRepository(db DB) *postgresOrderRepository {
 	return &postgresOrderRepository{
 		queries: sqlc.New(db),
+		db:      db,
 	}
 }
 
+func (r *postgresOrderRepository) getQueries(ctx context.Context) *sqlc.Queries {
+	if tx, err := transactor.ExtractTx(ctx); err == nil {
+		return sqlc.New(tx)
+	}
+	return r.queries
+}
+
 func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Order) error {
-	err := p.queries.Create(ctx, sqlc.CreateParams{
+	err := p.getQueries(ctx).Create(ctx, sqlc.CreateParams{
 		ID:     order.ID,
 		UserID: order.UserID,
 		Status: toSQLCStatus(order.Status),
@@ -31,7 +49,7 @@ func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Orde
 	}
 
 	for _, item := range order.Items {
-		err := p.queries.AddItem(ctx, sqlc.AddItemParams{
+		err := p.getQueries(ctx).AddItem(ctx, sqlc.AddItemParams{
 			OrderID: order.ID,
 			Sku:     int32(item.Sku),
 			Amount:  int32(item.Amount),
@@ -45,12 +63,12 @@ func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Orde
 }
 
 func (p *postgresOrderRepository) Get(ctx context.Context, id int64) (*entity.Order, error) {
-	order, err := p.queries.Get(ctx, id)
+	order, err := p.getQueries(ctx).Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	items, err := p.queries.ListItems(ctx, id)
+	items, err := p.getQueries(ctx).ListItems(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +91,7 @@ func (p *postgresOrderRepository) Get(ctx context.Context, id int64) (*entity.Or
 }
 
 func (p *postgresOrderRepository) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error {
-	return p.queries.UpdateStatus(ctx, sqlc.UpdateStatusParams{
+	return p.getQueries(ctx).UpdateStatus(ctx, sqlc.UpdateStatusParams{
 		ID:     id,
 		Status: toSQLCStatus(status),
 		UpdatedAt: pgtype.Timestamptz{

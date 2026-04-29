@@ -3,7 +3,7 @@
 CREATE TABLE loms.available_stocks
 (
     sku   INTEGER NOT NULL PRIMARY KEY,
-    count BIGINT NOT NULL CHECK (count > 0)
+    count BIGINT NOT NULL CHECK (count >= 0)
 );
 -- +goose StatementEnd
 

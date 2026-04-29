@@ -17,17 +17,27 @@ type (
 	productRepository interface {
 		Get(ctx context.Context, sku uint32) (*entity.Product, error)
 	}
+
+	transactor interface {
+		WithTx(ctx context.Context, f func(ctx context.Context) error) error
+	}
 )
 
 type stocksService struct {
 	stocksRepository  stocksRepository
 	productRepository productRepository
+	transactor        transactor
 }
 
-func NewStocksService(stocksRepository stocksRepository, productRepository productRepository) *stocksService {
+func NewStocksService(
+	stocksRepository stocksRepository,
+	productRepository productRepository,
+	transactor transactor,
+) *stocksService {
 	return &stocksService{
 		stocksRepository:  stocksRepository,
 		productRepository: productRepository,
+		transactor:        transactor,
 	}
 }
 
@@ -43,5 +53,7 @@ func (s *stocksService) SetStock(ctx context.Context, sku uint32, count uint64) 
 	if _, err := s.productRepository.Get(ctx, sku); err != nil {
 		return errors.Join(xerrors.ErrProductNotFound, err)
 	}
-	return s.stocksRepository.Set(ctx, sku, count)
+	return s.transactor.WithTx(ctx, func(ctx context.Context) error {
+		return s.stocksRepository.Set(ctx, sku, count)
+	})
 }

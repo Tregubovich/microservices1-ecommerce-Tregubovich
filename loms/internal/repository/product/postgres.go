@@ -5,20 +5,38 @@ import (
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	sqlc "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/product/sqlc"
+	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
+	"github.com/jackc/pgx/v5"
+)
+
+type (
+	DB interface {
+		Begin(ctx context.Context) (pgx.Tx, error)
+		sqlc.DBTX
+	}
 )
 
 type postgresProductRepository struct {
 	queries *sqlc.Queries
+	db      DB
 }
 
-func NewPostgresProductRepository(db sqlc.DBTX) *postgresProductRepository {
+func NewPostgresProductRepository(db DB) *postgresProductRepository {
 	return &postgresProductRepository{
 		queries: sqlc.New(db),
+		db:      db,
 	}
 }
 
+func (r *postgresProductRepository) getQueries(ctx context.Context) *sqlc.Queries {
+	if tx, err := transactor.ExtractTx(ctx); err == nil {
+		return sqlc.New(tx)
+	}
+	return r.queries
+}
+
 func (p *postgresProductRepository) Create(ctx context.Context, product *entity.Product) error {
-	err := p.queries.Create(ctx, sqlc.CreateParams{
+	err := p.getQueries(ctx).Create(ctx, sqlc.CreateParams{
 		Sku:   int32(product.Sku),
 		Name:  product.Name,
 		Price: int32(product.Price),
@@ -27,7 +45,7 @@ func (p *postgresProductRepository) Create(ctx context.Context, product *entity.
 }
 
 func (p *postgresProductRepository) Get(ctx context.Context, sku uint32) (*entity.Product, error) {
-	product, err := p.queries.Get(ctx, int32(sku))
+	product, err := p.getQueries(ctx).Get(ctx, int32(sku))
 	if err != nil {
 		return nil, err
 	}

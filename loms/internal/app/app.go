@@ -17,6 +17,7 @@ import (
 	orderrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/order"
 	productrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/product"
 	stocksrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks"
+	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
 	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms"
 	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/product"
 	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/stocks"
@@ -52,9 +53,11 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	productRepo := productrepository.NewPostgresProductRepository(dbPool)
 	stocksRepo := stocksrepository.NewPostgresStocksRepository(dbPool)
 
-	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo)
-	productService := productusecase.NewProductService(productRepo)
-	stocksService := stocksusecase.NewStocksService(stocksRepo, productRepo)
+	transactor := transactor.NewTransactor(dbPool)
+
+	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo, transactor)
+	productService := productusecase.NewProductService(productRepo, transactor)
+	stocksService := stocksusecase.NewStocksService(stocksRepo, productRepo, transactor)
 
 	lomsServer := loms.NewLomsServer(lomsService)
 	productServer := product.NewProductServer(productService)
