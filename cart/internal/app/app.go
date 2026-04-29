@@ -18,7 +18,9 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller/cart"
 	repository "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/cart"
 	usecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/cart"
+	db "github.com/igoroutine-courses/microservices.ecommerce.cart/migrations"
 	cartsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -28,6 +30,17 @@ import (
 func Run(logger *zap.Logger, cfg *config.Config) {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
+
+	dbPool, err := pgxpool.New(ctx, cfg.ConstructPostgresURL())
+
+	if err != nil {
+		logger.Error("can not create pgxpool", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	defer dbPool.Close()
+
+	db.SetupPostgres(dbPool, logger)
 
 	repo := repository.NewInMemoryCartRepository()
 

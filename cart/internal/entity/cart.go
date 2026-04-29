@@ -25,7 +25,7 @@ func (c *Cart) AddItem(newItem *Item) error {
 	if newItem.Name != item.Name || newItem.Price != item.Price {
 		return xerrors.ErrSameSku
 	}
-	item.Count += newItem.Count
+	item.Amount += newItem.Amount
 	return nil
 }
 

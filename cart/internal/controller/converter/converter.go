@@ -10,7 +10,7 @@ func FromItems(items []*entity.Item) []*cartv1.Item {
 	for _, item := range items {
 		newItems = append(newItems, &cartv1.Item{
 			Sku:   uint32(item.Sku),
-			Count: uint32(item.Count),
+			Count: uint32(item.Amount),
 			Name:  item.Name,
 			Price: uint32(item.Price),
 		})

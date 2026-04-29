@@ -22,7 +22,7 @@ func (c *cartServer) ListCart(request *cartv1.ListCartRequest, server cartv1.Car
 	}
 	totalPrice := uint32(0)
 	for _, item := range list {
-		totalPrice += item.Price * item.Count
+		totalPrice += item.Price * item.Amount
 	}
 	response := &cartv1.ListCartResponse{
 		Items:      converter.FromItems(list),

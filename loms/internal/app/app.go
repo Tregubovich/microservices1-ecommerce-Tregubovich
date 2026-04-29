@@ -20,9 +20,11 @@ import (
 	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms"
 	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/product"
 	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/stocks"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/migrations"
 	lomssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
 	productsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	stockssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc/reflection"
 
 	grpcruntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
@@ -35,9 +37,20 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	lomsRepo := orderrepository.NewInMemoryOrderRepository()
-	productRepo := productrepository.NewInMemoryProductRepository()
-	stocksRepo := stocksrepository.NewInMemoryStocksRepository()
+	dbPool, err := pgxpool.New(ctx, cfg.ConstructPostgresURL())
+
+	if err != nil {
+		logger.Error("can not create pgxpool", zap.Error(err))
+		os.Exit(-1)
+	}
+
+	defer dbPool.Close()
+
+	db.SetupPostgres(dbPool, logger)
+
+	lomsRepo := orderrepository.NewPostgresOrderRepository(dbPool)
+	productRepo := productrepository.NewPostgresProductRepository(dbPool)
+	stocksRepo := stocksrepository.NewPostgresStocksRepository(dbPool)
 
 	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo)
 	productService := productusecase.NewProductService(productRepo)

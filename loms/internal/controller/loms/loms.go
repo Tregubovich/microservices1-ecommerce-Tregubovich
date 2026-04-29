@@ -49,7 +49,7 @@ func (l *lomsServer) CreateOrder(ctx context.Context, request *lomsv1.CreateOrde
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
 
-	return &lomsv1.CreateOrderResponse{OrderId: int64(order.ID())}, nil
+	return &lomsv1.CreateOrderResponse{OrderId: order.ID}, nil
 }
 
 func (l *lomsServer) GetOrder(ctx context.Context, request *lomsv1.GetOrderRequest) (*lomsv1.GetOrderResponse, error) {
@@ -64,11 +64,11 @@ func (l *lomsServer) GetOrder(ctx context.Context, request *lomsv1.GetOrderReque
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
 	response := &lomsv1.GetOrderResponse{
-		Status:    converter.FromOrderStatus(order.Status()),
-		UserId:    int64(order.UserID()),
-		Items:     converter.FromItems(order.Items()),
-		CreatedAt: timestamppb.New(order.CreatedAt()),
-		UpdatedAt: timestamppb.New(order.UpdatedAt()),
+		Status:    converter.FromOrderStatus(order.Status),
+		UserId:    order.UserID,
+		Items:     converter.FromItems(order.Items),
+		CreatedAt: timestamppb.New(order.CreatedAt),
+		UpdatedAt: timestamppb.New(order.UpdatedAt),
 	}
 	return response, nil
 }

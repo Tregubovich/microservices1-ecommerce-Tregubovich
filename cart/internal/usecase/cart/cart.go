@@ -14,7 +14,7 @@ type (
 	cartRepository interface {
 		Add(ctx context.Context, userId int64, item *entity.Item) error
 		Delete(ctx context.Context, userId int64, sku uint32) error
-		List(ctx context.Context, userId int64) ([]*entity.Item, error)
+		ListItems(ctx context.Context, userId int64) ([]*entity.Item, error)
 	}
 
 	stocksClient interface {
@@ -59,10 +59,10 @@ func (c *cartService) AddItem(ctx context.Context, userId int64, sku uint32, cou
 		return xerrors.ErrInsufficientStock
 	}
 	err = c.cartRepository.Add(ctx, userId, &entity.Item{
-		Sku:   sku,
-		Count: count,
-		Name:  product.Name,
-		Price: product.Price,
+		Sku:    sku,
+		Amount: count,
+		Name:   product.Name,
+		Price:  product.Price,
 	})
 	if err != nil {
 		return err
@@ -79,7 +79,7 @@ func (c *cartService) CheckoutCart(ctx context.Context, userId int64) (int64, er
 	for _, item := range list {
 		portList = append(portList, &loms.Item{
 			Sku:   item.Sku,
-			Count: item.Count,
+			Count: item.Amount,
 		})
 	}
 	order, err := c.lomsClient.CreateOrder(ctx, &loms.CreateOrderRequest{UserId: int64(userId), Items: portList})
@@ -117,7 +117,7 @@ func (c *cartService) DeleteItem(ctx context.Context, userId int64, sku uint32) 
 }
 
 func (c *cartService) ListCart(ctx context.Context, userId int64) ([]*entity.Item, error) {
-	list, err := c.cartRepository.List(ctx, userId)
+	list, err := c.cartRepository.ListItems(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
