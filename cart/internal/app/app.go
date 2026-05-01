@@ -36,12 +36,15 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	if err != nil {
 		logger.Error("can not create pgxpool", zap.Error(err))
-		os.Exit(-1)
+		return
 	}
 
 	defer dbPool.Close()
 
-	db.SetupPostgres(dbPool, logger)
+	if err = db.SetupPostgres(dbPool, logger); err != nil {
+		logger.Error("can not setup postgres", zap.Error(err))
+		return
+	}
 
 	repo := repository.NewPostgresCartRepository(dbPool)
 
@@ -66,7 +69,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	service := usecase.NewCartService(repo, stocksClient, productClient, lomsClient, transactor)
 	server := cart.NewCartServer(service)
 
-	api := controller.NewApi(server)
+	api := controller.NewAPI(server)
 	go runRest(ctx, logger, cfg)
 	go runGrpc(logger, cfg, api)
 

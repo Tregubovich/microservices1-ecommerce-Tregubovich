@@ -36,11 +36,11 @@ func (s *stocksServer) GetStock(ctx context.Context, request *stocksv1.GetStockR
 	count, err := s.stocksService.GetStock(ctx, request.GetSku())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrProductNotFound) {
-			return nil, status.Errorf(codes.NotFound, err.Error())
+			return nil, status.Error(codes.NotFound, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
-	return &stocksv1.GetStockResponse{Count: uint64(count)}, nil
+	return &stocksv1.GetStockResponse{Count: count}, nil
 }
 
 func (s *stocksServer) SetStock(ctx context.Context, request *stocksv1.SetStockRequest) (*emptypb.Empty, error) {

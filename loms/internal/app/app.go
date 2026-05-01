@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -9,19 +10,23 @@ import (
 	"syscall"
 	"time"
 
+	notificationsclient "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/adapter/notifications/grpc"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/config"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/loms"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/product"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/stocks"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/outbox"
 	orderrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/order"
+	outboxrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/outbox"
 	productrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/product"
 	stocksrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks"
 	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
 	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms"
 	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/product"
 	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/stocks"
-	"github.com/igoroutine-courses/microservices.ecommerce.loms/migrations"
+	db "github.com/igoroutine-courses/microservices.ecommerce.loms/migrations"
 	lomssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
 	productsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	stockssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
@@ -42,20 +47,39 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	if err != nil {
 		logger.Error("can not create pgxpool", zap.Error(err))
-		os.Exit(-1)
+		return
 	}
 
 	defer dbPool.Close()
 
-	db.SetupPostgres(dbPool, logger)
+	if err = db.SetupPostgres(dbPool, logger); err != nil {
+		logger.Error("can not setup postgres", zap.Error(err))
+		return
+	}
 
 	lomsRepo := orderrepository.NewPostgresOrderRepository(dbPool)
 	productRepo := productrepository.NewPostgresProductRepository(dbPool)
 	stocksRepo := stocksrepository.NewPostgresStocksRepository(dbPool)
+	outboxRepo := outboxrepository.NewPostgresOutboxRepository(dbPool)
 
 	transactor := transactor.NewTransactor(dbPool)
 
-	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo, transactor)
+	notificationsConnection, err := grpc.NewClient(
+		cfg.Clients.NotificationsGrpcAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+	)
+
+	if err != nil {
+		logger.Fatal("failed to connect to server", zap.Error(err))
+	}
+
+	defer func() {
+		notificationsConnection.Close()
+	}()
+
+	notificationClient := notificationsclient.NewNotificationsClient(notificationsConnection)
+
+	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo, transactor, outboxRepo, notificationClient)
 	productService := productusecase.NewProductService(productRepo, transactor)
 	stocksService := stocksusecase.NewStocksService(stocksRepo, productRepo, transactor)
 
@@ -63,7 +87,27 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	productServer := product.NewProductServer(productService)
 	stocksServer := stocks.NewStocksServer(stocksService)
 
-	api := controller.NewApi(lomsServer, productServer, stocksServer)
+	api := controller.NewAPI(lomsServer, productServer, stocksServer)
+
+	globalOutboxHandler := func(kind entity.Kind) (outbox.KindHandler, error) {
+		switch kind {
+		case entity.KindNotification:
+			return lomsService.NotificationHandler, nil
+		default:
+			return nil, errors.New("unsupported outboxCore kind")
+		}
+	}
+
+	outboxCore := outbox.New(logger, outboxRepo, globalOutboxHandler, cfg, transactor)
+
+	outboxCore.Start(
+		ctx,
+		cfg.Outbox.Workers,
+		cfg.Outbox.BatchSize,
+		cfg.Outbox.FetchPeriod,
+		cfg.Outbox.TTL,
+	)
+
 	go runRest(ctx, logger, cfg)
 	go runGrpc(logger, cfg, api)
 

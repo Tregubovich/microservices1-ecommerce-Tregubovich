@@ -15,7 +15,7 @@ type API struct {
 	StocksServer   stockssrv.StocksServer
 }
 
-func NewApi(lomsServer lomssrv.LomsServer, productServer productsrv.ProductServiceServer, stocksServer stockssrv.StocksServer) *API {
+func NewAPI(lomsServer lomssrv.LomsServer, productServer productsrv.ProductServiceServer, stocksServer stockssrv.StocksServer) *API {
 	return &API{
 		LomsServer:     lomsServer,
 		ProductsServer: productServer,

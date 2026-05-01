@@ -28,11 +28,11 @@ func NewPostgresStocksRepository(db DB) *postgresStocksRepository {
 	}
 }
 
-func (r *postgresStocksRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (p *postgresStocksRepository) getQueries(ctx context.Context) *sqlc.Queries {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}
-	return r.queries
+	return p.queries
 }
 
 func (p *postgresStocksRepository) Get(ctx context.Context, sku uint32) (uint64, error) {

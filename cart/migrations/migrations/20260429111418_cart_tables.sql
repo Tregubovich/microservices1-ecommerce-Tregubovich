@@ -18,9 +18,6 @@ CREATE INDEX idx_items_user_id ON cart.items USING HASH (user_id);
 
 -- +goose Down
 -- +goose StatementBegin
-DROP INDEX IF EXISTS loms.idx_order_info_sku;
-DROP TABLE IF EXISTS loms.order_info;
-
-DROP INDEX IF EXISTS loms.idx_orders_user_id;
-DROP TABLE IF EXISTS loms.orders;
+DROP INDEX IF EXISTS cart.idx_items_user_id;
+DROP TABLE IF EXISTS cart.items;
 -- +goose StatementEnd

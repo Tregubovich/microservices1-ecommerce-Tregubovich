@@ -17,10 +17,10 @@ func FromItems(items []*entity.Item) []*Item {
 	portList := make([]*Item, 0, len(items))
 	for _, item := range items {
 		portList = append(portList, &Item{
-			Sku:   uint32(item.Sku),
-			Count: uint32(item.Amount),
+			Sku:   item.Sku,
+			Count: item.Amount,
 			Name:  item.Name,
-			Price: uint32(item.Price),
+			Price: item.Price,
 		})
 	}
 	return portList
@@ -37,8 +37,8 @@ const (
 )
 
 type Order struct {
-	Id        int
-	UserId    int
+	ID        int
+	UserID    int
 	Status    OrderStatus
 	CreatedAt time.Time
 	UpdatedAt time.Time

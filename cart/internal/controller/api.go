@@ -9,7 +9,7 @@ type API struct {
 	Server cartsrv.CartServer
 }
 
-func NewApi(server cartsrv.CartServer) *API {
+func NewAPI(server cartsrv.CartServer) *API {
 	return &API{
 		Server: server,
 	}

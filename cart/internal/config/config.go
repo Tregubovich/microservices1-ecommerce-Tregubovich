@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 
 	"github.com/caarlos0/env/v10"
 )
@@ -28,11 +29,10 @@ type (
 )
 
 func (c *Config) ConstructPostgresURL() string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
+	return fmt.Sprintf("postgres://%s:%s@%s/%s?sslmode=disable",
 		c.PG.User,
 		c.PG.Password,
-		c.PG.Host,
-		c.PG.Port,
+		net.JoinHostPort(c.PG.Host, c.PG.Port),
 		c.PG.DB,
 	)
 }

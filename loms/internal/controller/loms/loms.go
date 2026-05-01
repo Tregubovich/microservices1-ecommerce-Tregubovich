@@ -17,7 +17,7 @@ import (
 //go:generate mockgen -source=loms.go -destination=mocks/loms_mock.go -package=mocks
 type (
 	lomsService interface {
-		Create(ctx context.Context, userId int64, items []*entity.Item) (*entity.Order, error)
+		Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error)
 		Get(ctx context.Context, id int64) (*entity.Order, error)
 		Pay(ctx context.Context, id int64) (*entity.Order, error)
 		Cancel(ctx context.Context, id int64) (*entity.Order, error)
@@ -41,10 +41,10 @@ func (l *lomsServer) CreateOrder(ctx context.Context, request *lomsv1.CreateOrde
 	order, err := l.lomsService.Create(ctx, request.GetUserId(), converter.ToItems(request.GetItems()))
 	if err != nil {
 		if errors.Is(err, xerrors.ErrOrderNotFound) {
-			return nil, status.Errorf(codes.NotFound, err.Error())
+			return nil, status.Error(codes.NotFound, err.Error())
 		}
 		if errors.Is(err, xerrors.ErrInsufficientStock) {
-			return nil, status.Errorf(codes.FailedPrecondition, err.Error())
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
@@ -79,10 +79,10 @@ func (l *lomsServer) PayOrder(ctx context.Context, request *lomsv1.PayOrderReque
 	}
 	if _, err := l.lomsService.Pay(ctx, request.GetOrderId()); err != nil {
 		if errors.Is(err, xerrors.ErrOrderNotFound) {
-			return nil, status.Errorf(codes.NotFound, err.Error())
+			return nil, status.Error(codes.NotFound, err.Error())
 		}
 		if errors.Is(err, xerrors.ErrInvalidStatus) {
-			return nil, status.Errorf(codes.FailedPrecondition, err.Error())
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
@@ -95,10 +95,10 @@ func (l *lomsServer) CancelOrder(ctx context.Context, request *lomsv1.CancelOrde
 	}
 	if _, err := l.lomsService.Cancel(ctx, request.GetOrderId()); err != nil {
 		if errors.Is(err, xerrors.ErrOrderNotFound) {
-			return nil, status.Errorf(codes.NotFound, err.Error())
+			return nil, status.Error(codes.NotFound, err.Error())
 		}
 		if errors.Is(err, xerrors.ErrInvalidStatus) {
-			return nil, status.Errorf(codes.FailedPrecondition, err.Error())
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}

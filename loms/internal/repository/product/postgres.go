@@ -28,11 +28,11 @@ func NewPostgresProductRepository(db DB) *postgresProductRepository {
 	}
 }
 
-func (r *postgresProductRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (p *postgresProductRepository) getQueries(ctx context.Context) *sqlc.Queries {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}
-	return r.queries
+	return p.queries
 }
 
 func (p *postgresProductRepository) Create(ctx context.Context, product *entity.Product) error {

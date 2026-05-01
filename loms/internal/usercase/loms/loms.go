@@ -2,11 +2,14 @@ package loms
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/port"
 )
 
 type (
@@ -23,38 +26,50 @@ type (
 		Release(ctx context.Context, sku uint32, count uint32) error
 	}
 
+	outboxRepository interface {
+		SendMessage(ctx context.Context, idempotencyKey string, kind entity.Kind, message []byte) error
+	}
+
 	transactor interface {
 		WithTx(ctx context.Context, f func(ctx context.Context) error) error
 	}
+
+	notificationClient interface {
+		SendNotification(ctx context.Context, userID, orderID int64, status port.OrderStatus) error
+	}
 )
-
 type lomsService struct {
-	orderRepository  orderRepository
-	stocksRepository stocksRepository
-	transactor       transactor
+	orderRepository    orderRepository
+	stocksRepository   stocksRepository
+	transactor         transactor
+	outboxRepository   outboxRepository
+	notificationClient notificationClient
 
-	nextId int64
+	nextID int64
 }
 
 func NewLomsService(
 	orderRepository orderRepository,
 	stocksRepository stocksRepository,
 	transactor transactor,
+	outboxRepository outboxRepository,
+	notificationClient notificationClient,
 ) *lomsService {
 	return &lomsService{
-		orderRepository:  orderRepository,
-		stocksRepository: stocksRepository,
-		nextId:           0,
-		transactor:       transactor,
+		orderRepository:    orderRepository,
+		stocksRepository:   stocksRepository,
+		transactor:         transactor,
+		outboxRepository:   outboxRepository,
+		notificationClient: notificationClient,
 	}
 }
 
-func (l *lomsService) Create(ctx context.Context, userId int64, items []*entity.Item) (*entity.Order, error) {
-	l.nextId++
+func (l *lomsService) Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error) {
+	l.nextID++
 	curTime := time.Now()
 	order := &entity.Order{
-		ID:        l.nextId,
-		UserID:    userId,
+		ID:        l.nextID,
+		UserID:    userID,
 		Status:    entity.StatusAwaitingPayment,
 		CreatedAt: curTime,
 		UpdatedAt: curTime,
@@ -75,6 +90,10 @@ func (l *lomsService) Create(ctx context.Context, userId int64, items []*entity.
 		if err := l.orderRepository.Create(ctx, order); err != nil {
 			return err
 		}
+		err := l.sendNotification(ctx, order)
+		if err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -82,6 +101,21 @@ func (l *lomsService) Create(ctx context.Context, userId int64, items []*entity.
 	}
 
 	return order, nil
+}
+
+func (l *lomsService) sendNotification(ctx context.Context, order *entity.Order) error {
+	key := strconv.FormatInt(order.ID, 10) + "_" + string(order.Status)
+	body := &port.Notification{
+		OrderID: order.ID,
+		UserID:  order.UserID,
+		Status:  port.FromOrderStatus(order.Status),
+	}
+
+	jsonBody, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return l.outboxRepository.SendMessage(ctx, key, entity.KindNotification, jsonBody)
 }
 
 func (l *lomsService) Get(ctx context.Context, id int64) (*entity.Order, error) {
@@ -104,7 +138,7 @@ func (l *lomsService) Cancel(ctx context.Context, id int64) (*entity.Order, erro
 
 	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
 		for _, item := range order.Items {
-			if err := l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
+			if err = l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
 				return err
 			}
 		}
@@ -128,7 +162,7 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 	}
 
 	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
-		err := l.orderRepository.UpdateStatus(ctx, id, status)
+		err = l.orderRepository.UpdateStatus(ctx, id, status)
 		return err
 	})
 	if err != nil {
@@ -136,4 +170,18 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 	}
 
 	return order, nil
+}
+
+func (l *lomsService) NotificationHandler(ctx context.Context, data []byte) error {
+	var notification port.Notification
+	if err := json.Unmarshal(data, &notification); err != nil {
+		return err
+	}
+
+	return l.notificationClient.SendNotification(
+		ctx,
+		notification.UserID,
+		notification.OrderID,
+		notification.Status,
+	)
 }

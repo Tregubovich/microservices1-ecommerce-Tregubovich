@@ -2,7 +2,6 @@ package db
 
 import (
 	"embed"
-	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -13,16 +12,20 @@ import (
 //go:embed migrations/*.sql
 var embedMigrations embed.FS
 
-func SetupPostgres(pool *pgxpool.Pool, logger *zap.Logger) {
+func SetupPostgres(pool *pgxpool.Pool, logger *zap.Logger) error {
 	goose.SetBaseFS(embedMigrations)
 	if err := goose.SetDialect("postgres"); err != nil {
 		logger.Error("can not set dialect in goose", zap.Error(err))
-		os.Exit(-1)
+		return err
 	}
 
 	db := stdlib.OpenDBFromPool(pool)
+	defer db.Close()
+
+	goose.SetTableName("goose_loms_db_version")
 	if err := goose.Up(db, "migrations"); err != nil {
 		logger.Error("can not setup migrations", zap.Error(err))
-		os.Exit(-1)
+		return err
 	}
+	return nil
 }

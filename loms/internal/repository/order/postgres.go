@@ -30,11 +30,11 @@ func NewPostgresOrderRepository(db DB) *postgresOrderRepository {
 	}
 }
 
-func (r *postgresOrderRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (p *postgresOrderRepository) getQueries(ctx context.Context) *sqlc.Queries {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}
-	return r.queries
+	return p.queries
 }
 
 func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Order) error {
@@ -87,7 +87,6 @@ func (p *postgresOrderRepository) Get(ctx context.Context, id int64) (*entity.Or
 		UpdatedAt: order.UpdatedAt.Time,
 		Items:     newItems,
 	}, nil
-
 }
 
 func (p *postgresOrderRepository) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error {

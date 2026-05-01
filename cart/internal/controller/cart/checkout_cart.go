@@ -14,12 +14,12 @@ func (c *cartServer) CheckoutCart(ctx context.Context, request *cartv1.CheckoutC
 	if err := request.ValidateAll(); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "validate: %v", err)
 	}
-	orderId, err := c.cartService.CheckoutCart(ctx, request.GetUserId())
+	orderID, err := c.cartService.CheckoutCart(ctx, request.GetUserId())
 	if err != nil {
 		if errors.Is(err, xerrors.ErrInsufficientStock) {
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal: %v", err.Error())
 	}
-	return &cartv1.CheckoutCartResponse{OrderId: orderId}, nil
+	return &cartv1.CheckoutCartResponse{OrderId: orderID}, nil
 }

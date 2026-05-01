@@ -8,21 +8,21 @@ import (
 
 //go:generate mockgen -source=cart.go -destination=mocks/cart_mock.go -package=mocks
 type (
-	CartService interface {
-		AddItem(ctx context.Context, userId int64, sku uint32, count uint32) error
-		CheckoutCart(ctx context.Context, userId int64) (int64, error)
-		ClearCart(ctx context.Context, userId int64) error
-		DeleteItem(ctx context.Context, userId int64, sku uint32) error
-		ListCart(ctx context.Context, userId int64) ([]*entity.Item, error)
+	Service interface {
+		AddItem(ctx context.Context, userID int64, sku uint32, count uint32) error
+		CheckoutCart(ctx context.Context, userID int64) (int64, error)
+		ClearCart(ctx context.Context, userID int64) error
+		DeleteItem(ctx context.Context, userID int64, sku uint32) error
+		ListCart(ctx context.Context, userID int64) ([]*entity.Item, error)
 	}
 )
 
 type cartServer struct {
-	cartService CartService
+	cartService Service
 }
 
 func NewCartServer(
-	cartService CartService,
+	cartService Service,
 ) *cartServer {
 	return &cartServer{
 		cartService: cartService,

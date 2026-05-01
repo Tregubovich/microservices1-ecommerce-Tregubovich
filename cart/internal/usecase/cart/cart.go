@@ -12,9 +12,9 @@ import (
 
 type (
 	cartRepository interface {
-		Add(ctx context.Context, userId int64, item *entity.Item) error
-		Delete(ctx context.Context, userId int64, sku uint32) error
-		ListItems(ctx context.Context, userId int64) ([]*entity.Item, error)
+		Add(ctx context.Context, userID int64, item *entity.Item) error
+		Delete(ctx context.Context, userID int64, sku uint32) error
+		ListItems(ctx context.Context, userID int64) ([]*entity.Item, error)
 	}
 
 	stocksClient interface {
@@ -58,7 +58,7 @@ func NewCartService(
 	}
 }
 
-func (c *cartService) AddItem(ctx context.Context, userId int64, sku uint32, count uint32) error {
+func (c *cartService) AddItem(ctx context.Context, userID int64, sku uint32, count uint32) error {
 	product, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: sku})
 	if err != nil {
 		return xerrors.ErrProductNotFound
@@ -71,36 +71,36 @@ func (c *cartService) AddItem(ctx context.Context, userId int64, sku uint32, cou
 		return xerrors.ErrInsufficientStock
 	}
 	err = c.transactor.WithTx(ctx, func(ctx context.Context) error {
-		err = c.cartRepository.Add(ctx, userId, &entity.Item{
+		err = c.cartRepository.Add(ctx, userID, &entity.Item{
 			Sku:    sku,
 			Amount: count,
-			Name:   product.Name,
-			Price:  product.Price,
+			Name:   product.GetName(),
+			Price:  product.GetPrice(),
 		})
 		return nil
 	})
 	return err
 }
 
-func (c *cartService) CheckoutCart(ctx context.Context, userId int64) (int64, error) {
-	list, err := c.ListCart(ctx, userId)
+func (c *cartService) CheckoutCart(ctx context.Context, userID int64) (int64, error) {
+	list, err := c.ListCart(ctx, userID)
 	if err != nil {
 		return 0, err
 	}
-	portList := make([]*loms.Item, 0, len(list))
+	newList := make([]*loms.Item, 0, len(list))
 	for _, item := range list {
-		portList = append(portList, &loms.Item{
+		newList = append(newList, &loms.Item{
 			Sku:   item.Sku,
 			Count: item.Amount,
 		})
 	}
 	var order *loms.CreateOrderResponse
 	err = c.transactor.WithTx(ctx, func(ctx context.Context) error {
-		order, err = c.lomsClient.CreateOrder(ctx, &loms.CreateOrderRequest{UserId: userId, Items: portList})
+		order, err = c.lomsClient.CreateOrder(ctx, &loms.CreateOrderRequest{UserId: userID, Items: newList})
 		if err != nil {
 			return err
 		}
-		if err := c.ClearCart(ctx, userId); err != nil {
+		if err = c.ClearCart(ctx, userID); err != nil {
 			return err
 		}
 		return nil
@@ -108,17 +108,17 @@ func (c *cartService) CheckoutCart(ctx context.Context, userId int64) (int64, er
 	if err != nil {
 		return 0, err
 	}
-	return order.OrderId, nil
+	return order.GetOrderId(), nil
 }
 
-func (c *cartService) ClearCart(ctx context.Context, userId int64) error {
-	list, err := c.ListCart(ctx, userId)
+func (c *cartService) ClearCart(ctx context.Context, userID int64) error {
+	list, err := c.ListCart(ctx, userID)
 	if err != nil {
 		return err
 	}
 	err = c.transactor.WithTx(ctx, func(ctx context.Context) error {
 		for _, item := range list {
-			if err := c.DeleteItem(ctx, userId, item.Sku); err != nil {
+			if err = c.DeleteItem(ctx, userID, item.Sku); err != nil {
 				return err
 			}
 		}
@@ -127,12 +127,12 @@ func (c *cartService) ClearCart(ctx context.Context, userId int64) error {
 	return err
 }
 
-func (c *cartService) DeleteItem(ctx context.Context, userId int64, sku uint32) error {
-	if _, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: uint32(sku)}); err != nil {
+func (c *cartService) DeleteItem(ctx context.Context, userID int64, sku uint32) error {
+	if _, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: sku}); err != nil {
 		return xerrors.ErrProductNotFound
 	}
 	err := c.transactor.WithTx(ctx, func(ctx context.Context) error {
-		err := c.cartRepository.Delete(ctx, userId, sku)
+		err := c.cartRepository.Delete(ctx, userID, sku)
 		if err != nil {
 			return err
 		}
@@ -141,8 +141,8 @@ func (c *cartService) DeleteItem(ctx context.Context, userId int64, sku uint32) 
 	return err
 }
 
-func (c *cartService) ListCart(ctx context.Context, userId int64) ([]*entity.Item, error) {
-	list, err := c.cartRepository.ListItems(ctx, userId)
+func (c *cartService) ListCart(ctx context.Context, userID int64) ([]*entity.Item, error) {
+	list, err := c.cartRepository.ListItems(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

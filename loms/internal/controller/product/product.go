@@ -53,5 +53,5 @@ func (p productServer) GetProduct(ctx context.Context, request *productv1.GetPro
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
-	return &productv1.GetProductResponse{Name: result.Name, Price: uint32(result.Price)}, nil
+	return &productv1.GetProductResponse{Name: result.Name, Price: result.Price}, nil
 }

@@ -19,25 +19,25 @@ func NewInMemoryCartRepository() *inMemoryCartRepository {
 	}
 }
 
-func (i *inMemoryCartRepository) Add(_ context.Context, userId int64, item *entity.Item) error {
+func (i *inMemoryCartRepository) Add(_ context.Context, userID int64, item *entity.Item) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	if _, ok := i.carts[userId]; !ok {
-		i.carts[userId] = entity.NewCart([]*entity.Item{})
+	if _, ok := i.carts[userID]; !ok {
+		i.carts[userID] = entity.NewCart([]*entity.Item{})
 	}
-	err := i.carts[userId].AddItem(item)
+	err := i.carts[userID].AddItem(item)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (i *inMemoryCartRepository) Delete(_ context.Context, userId int64, sku uint32) error {
+func (i *inMemoryCartRepository) Delete(_ context.Context, userID int64, sku uint32) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	cart, ok := i.carts[userId]
+	cart, ok := i.carts[userID]
 
 	if !ok || !cart.In(sku) {
 		return xerrors.ErrItemNotInCart
@@ -46,11 +46,11 @@ func (i *inMemoryCartRepository) Delete(_ context.Context, userId int64, sku uin
 	return nil
 }
 
-func (i *inMemoryCartRepository) ListItems(_ context.Context, userId int64) ([]*entity.Item, error) {
+func (i *inMemoryCartRepository) ListItems(_ context.Context, userID int64) ([]*entity.Item, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	cart, ok := i.carts[userId]
+	cart, ok := i.carts[userID]
 
 	if !ok {
 		return make([]*entity.Item, 0), nil

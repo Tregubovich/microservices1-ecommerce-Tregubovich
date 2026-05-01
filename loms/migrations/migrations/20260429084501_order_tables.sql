@@ -28,8 +28,8 @@ CREATE INDEX idx_items_sku ON loms.items USING HASH (sku);
 
 -- +goose Down
 -- +goose StatementBegin
-DROP INDEX IF EXISTS loms.idx_order_info_sku;
-DROP TABLE IF EXISTS loms.order_info;
+DROP INDEX IF EXISTS loms.idx_items_sku;
+DROP TABLE IF EXISTS loms.items;
 
 DROP INDEX IF EXISTS loms.idx_orders_user_id;
 DROP TABLE IF EXISTS loms.orders;

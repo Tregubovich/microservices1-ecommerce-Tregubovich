@@ -28,16 +28,16 @@ func NewPostgresCartRepository(db DB) *postgresCartRepository {
 	}
 }
 
-func (r *postgresCartRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (p *postgresCartRepository) getQueries(ctx context.Context) *sqlc.Queries {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}
-	return r.queries
+	return p.queries
 }
 
-func (p *postgresCartRepository) Add(ctx context.Context, userId int64, item *entity.Item) error {
+func (p *postgresCartRepository) Add(ctx context.Context, userID int64, item *entity.Item) error {
 	err := p.getQueries(ctx).Add(ctx, sqlc.AddParams{
-		UserID: userId,
+		UserID: userID,
 		Sku:    int32(item.Sku),
 		Amount: int32(item.Amount),
 		Name:   item.Name,
@@ -46,16 +46,16 @@ func (p *postgresCartRepository) Add(ctx context.Context, userId int64, item *en
 	return err
 }
 
-func (p *postgresCartRepository) Delete(ctx context.Context, userId int64, sku uint32) error {
+func (p *postgresCartRepository) Delete(ctx context.Context, userID int64, sku uint32) error {
 	err := p.getQueries(ctx).Delete(ctx, sqlc.DeleteParams{
-		UserID: userId,
+		UserID: userID,
 		Sku:    int32(sku),
 	})
 	return err
 }
 
-func (p *postgresCartRepository) ListItems(ctx context.Context, userId int64) ([]*entity.Item, error) {
-	items, err := p.getQueries(ctx).ListItems(ctx, userId)
+func (p *postgresCartRepository) ListItems(ctx context.Context, userID int64) ([]*entity.Item, error) {
+	items, err := p.getQueries(ctx).ListItems(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
