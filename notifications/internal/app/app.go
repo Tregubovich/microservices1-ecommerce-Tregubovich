@@ -10,7 +10,8 @@ import (
 
 	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/config"
 	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/controller"
-	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/controller/notifications"
+	notificationssrv "github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/controller/notifications"
+	notifications "github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/usecase"
 	notificationsgrpc "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/notifications/api/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -22,7 +23,8 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	notificationsServer := notifications.NewNotificationsServer(cfg)
+	notificationsService := notifications.NewNotificationService(cfg)
+	notificationsServer := notificationssrv.NewNotificationsServer(notificationsService)
 	ctrl := controller.New(notificationsServer)
 
 	go runGrpc(logger, cfg, ctrl)
