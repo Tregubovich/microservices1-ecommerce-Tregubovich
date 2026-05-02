@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+//go:generate mockgen -source=sqlc/querier.go -destination=mocks/querier.go -package=mocks
 type (
 	DB interface {
 		Begin(ctx context.Context) (pgx.Tx, error)
@@ -21,7 +22,7 @@ type (
 
 type postgresOutboxRepository struct {
 	db      DB
-	queries *sqlc.Queries
+	queries sqlc.Querier
 }
 
 func NewPostgresOutboxRepository(db DB) *postgresOutboxRepository {
@@ -31,7 +32,7 @@ func NewPostgresOutboxRepository(db DB) *postgresOutboxRepository {
 	}
 }
 
-func (o *postgresOutboxRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (o *postgresOutboxRepository) getQueries(ctx context.Context) sqlc.Querier {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}

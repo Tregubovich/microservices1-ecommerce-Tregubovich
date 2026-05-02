@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+//go:generate mockgen -source=sqlc/querier.go -destination=mocks/querier.go -package=mocks
 type (
 	DB interface {
 		Begin(ctx context.Context) (pgx.Tx, error)
@@ -17,7 +18,7 @@ type (
 )
 
 type postgresProductRepository struct {
-	queries *sqlc.Queries
+	queries sqlc.Querier
 	db      DB
 }
 
@@ -28,7 +29,7 @@ func NewPostgresProductRepository(db DB) *postgresProductRepository {
 	}
 }
 
-func (p *postgresProductRepository) getQueries(ctx context.Context) *sqlc.Queries {
+func (p *postgresProductRepository) getQueries(ctx context.Context) sqlc.Querier {
 	if tx, err := transactor.ExtractTx(ctx); err == nil {
 		return sqlc.New(tx)
 	}
