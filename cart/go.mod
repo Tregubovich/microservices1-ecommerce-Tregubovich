@@ -1,6 +1,6 @@
 module github.com/igoroutine-courses/microservices.ecommerce.cart
 
-go 1.25.7
+go 1.25.0
 
 require (
 	github.com/caarlos0/env/v10 v10.0.0
