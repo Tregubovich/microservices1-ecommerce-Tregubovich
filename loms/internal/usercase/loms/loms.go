@@ -12,6 +12,7 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/port"
 )
 
+//go:generate mockgen -source=loms.go -destination=mocks/loms_mock.go -package=mocks
 type (
 	orderRepository interface {
 		Create(ctx context.Context, order *entity.Order) error
@@ -82,10 +83,6 @@ func (l *lomsService) Create(ctx context.Context, userID int64, items []*entity.
 			if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Amount); err != nil {
 				return err
 			}
-		}
-
-		if o, _ := l.orderRepository.Get(ctx, order.ID); o != nil {
-			return xerrors.ErrOrderAlreadyExists
 		}
 
 		if err := l.orderRepository.Create(ctx, order); err != nil {

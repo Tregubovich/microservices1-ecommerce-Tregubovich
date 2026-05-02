@@ -8,6 +8,7 @@ import (
 	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
+//go:generate mockgen -source=stocks.go -destination=mocks/stocks_mock.go -package=mocks
 type (
 	stocksRepository interface {
 		Get(ctx context.Context, sku uint32) (uint64, error)

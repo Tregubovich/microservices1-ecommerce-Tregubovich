@@ -8,6 +8,7 @@ import (
 	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
+//go:generate mockgen -source=product.go -destination=mocks/product_mock.go -package=mocks
 type (
 	productRepository interface {
 		Create(ctx context.Context, product *entity.Product) error
