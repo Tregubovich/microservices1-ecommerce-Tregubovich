@@ -10,6 +10,7 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
 )
 
+//go:generate mockgen -source=cart.go -destination=mocks/cart_mock.go -package=mocks
 type (
 	cartRepository interface {
 		Add(ctx context.Context, userID int64, item *entity.Item) error
@@ -77,7 +78,7 @@ func (c *cartService) AddItem(ctx context.Context, userID int64, sku uint32, cou
 			Name:   product.GetName(),
 			Price:  product.GetPrice(),
 		})
-		return nil
+		return err
 	})
 	return err
 }
