@@ -195,11 +195,12 @@ func TestPostgresOrderRepositoryUpdateStatus(t *testing.T) {
 	repo, q := newRepo(ctrl)
 
 	q.EXPECT().
-		UpdateStatus(gomock.Any(), sqlc.UpdateStatusParams{
-			ID:     1,
-			Status: sqlc.LomsOrderStatusCancelled,
-		}).
-		Return(nil)
+		UpdateStatus(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, params sqlc.UpdateStatusParams) error {
+			require.Equal(t, int64(1), params.ID)
+			require.Equal(t, sqlc.LomsOrderStatusCancelled, params.Status)
+			return nil
+		})
 
 	err := repo.UpdateStatus(context.Background(), 1, entity.StatusCancelled)
 
