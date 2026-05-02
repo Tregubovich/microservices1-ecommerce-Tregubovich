@@ -13,6 +13,7 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/entity"
 )
 
+//go:generate mockgen -source=notifications.go -destination=mocks/notification_mock.go -package=mocks
 type notificationService struct {
 	cfg *config.Config
 }
@@ -23,7 +24,7 @@ func NewNotificationService(cfg *config.Config) *notificationService {
 	}
 }
 
-func (n *notificationService) Send(ctx context.Context, payload *entity.CallbackPayload) error {
+func (n *notificationService) Send(_ context.Context, payload *entity.CallbackPayload) error {
 	callbackAddr := strings.TrimSpace(n.cfg.Clients.CallbackAddr)
 	if callbackAddr == "" {
 		return nil

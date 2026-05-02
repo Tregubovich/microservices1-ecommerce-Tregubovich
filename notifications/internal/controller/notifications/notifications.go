@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
+//go:generate mockgen -source=notifications.go -destination=mocks/notification_mock.go -package=mocks
 type notificationsService interface {
 	Send(ctx context.Context, payload *entity.CallbackPayload) error
 }
