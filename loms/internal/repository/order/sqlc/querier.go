@@ -12,6 +12,7 @@ type Querier interface {
 	AddItem(ctx context.Context, arg AddItemParams) error
 	Create(ctx context.Context, arg CreateParams) error
 	Get(ctx context.Context, id int64) (LomsOrder, error)
+	GetForUpdate(ctx context.Context, id int64) (LomsOrder, error)
 	ListItems(ctx context.Context, orderID int64) ([]ListItemsRow, error)
 	UpdateStatus(ctx context.Context, arg UpdateStatusParams) error
 }

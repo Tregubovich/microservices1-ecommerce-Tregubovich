@@ -29,7 +29,7 @@ func (q *Queries) AddItem(ctx context.Context, arg AddItemParams) error {
 
 const create = `-- name: Create :exec
 INSERT INTO loms.orders (id, user_id, status)
-VALUES ($1, $2, $3)
+VALUES ($1, $2, $3::loms.order_status)
 RETURNING id, user_id, status, created_at, updated_at
 `
 
@@ -52,6 +52,25 @@ WHERE id = $1
 
 func (q *Queries) Get(ctx context.Context, id int64) (LomsOrder, error) {
 	row := q.db.QueryRow(ctx, get, id)
+	var i LomsOrder
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getForUpdate = `-- name: GetForUpdate :one
+SELECT id, user_id, status, created_at, updated_at
+FROM loms.orders
+WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetForUpdate(ctx context.Context, id int64) (LomsOrder, error) {
+	row := q.db.QueryRow(ctx, getForUpdate, id)
 	var i LomsOrder
 	err := row.Scan(
 		&i.ID,
@@ -96,18 +115,18 @@ func (q *Queries) ListItems(ctx context.Context, orderID int64) ([]ListItemsRow,
 
 const updateStatus = `-- name: UpdateStatus :exec
 UPDATE loms.orders
-SET status     = $2,
-    updated_at = $3
-WHERE id = $1
+SET status     = $1::loms.order_status,
+    updated_at = $2
+WHERE id = $3
 `
 
 type UpdateStatusParams struct {
-	ID        int64              `json:"id"`
 	Status    LomsOrderStatus    `json:"status"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID        int64              `json:"id"`
 }
 
 func (q *Queries) UpdateStatus(ctx context.Context, arg UpdateStatusParams) error {
-	_, err := q.db.Exec(ctx, updateStatus, arg.ID, arg.Status, arg.UpdatedAt)
+	_, err := q.db.Exec(ctx, updateStatus, arg.Status, arg.UpdatedAt, arg.ID)
 	return err
 }

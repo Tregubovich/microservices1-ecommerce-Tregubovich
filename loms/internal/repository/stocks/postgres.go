@@ -43,18 +43,18 @@ func (p *postgresStocksRepository) Get(ctx context.Context, sku uint32) (uint64,
 	return uint64(count), nil
 }
 
-func (p *postgresStocksRepository) Set(ctx context.Context, sku uint32, count uint64) error {
+func (p *postgresStocksRepository) Set(ctx context.Context, sku uint32, amount uint64) error {
 	err := p.getQueries(ctx).Set(ctx, sqlc.SetParams{
 		Sku:   int32(sku),
-		Count: int64(count),
+		Count: int64(amount),
 	})
 	return err
 }
 
-func (p *postgresStocksRepository) Reserve(ctx context.Context, sku uint32, count uint32) error {
+func (p *postgresStocksRepository) Reserve(ctx context.Context, sku uint32, amount uint32) error {
 	rows, err := p.getQueries(ctx).Reserve(ctx, sqlc.ReserveParams{
-		Sku:   int32(sku),
-		Count: int64(count),
+		Sku:    int32(sku),
+		Amount: int64(amount),
 	})
 	if err != nil {
 		return err
@@ -65,10 +65,10 @@ func (p *postgresStocksRepository) Reserve(ctx context.Context, sku uint32, coun
 	return nil
 }
 
-func (p *postgresStocksRepository) Release(ctx context.Context, sku uint32, count uint32) error {
+func (p *postgresStocksRepository) Release(ctx context.Context, sku uint32, amount uint32) error {
 	_, err := p.getQueries(ctx).Release(ctx, sqlc.ReleaseParams{
-		Sku:   int32(sku),
-		Count: int64(count),
+		Sku:    int32(sku),
+		Amount: int64(amount),
 	})
 	return err
 }

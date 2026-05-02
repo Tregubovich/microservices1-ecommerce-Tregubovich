@@ -16,14 +16,15 @@ type (
 	orderRepository interface {
 		Create(ctx context.Context, order *entity.Order) error
 		Get(ctx context.Context, id int64) (*entity.Order, error)
+		GetForUpdate(ctx context.Context, id int64) (*entity.Order, error)
 		UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error
 	}
 
 	stocksRepository interface {
 		Get(ctx context.Context, sku uint32) (uint64, error)
-		Set(ctx context.Context, sku uint32, count uint64) error
-		Reserve(ctx context.Context, sku uint32, count uint32) error
-		Release(ctx context.Context, sku uint32, count uint32) error
+		Set(ctx context.Context, sku uint32, amount uint64) error
+		Reserve(ctx context.Context, sku uint32, amount uint32) error
+		Release(ctx context.Context, sku uint32, amount uint32) error
 	}
 
 	outboxRepository interface {
@@ -131,12 +132,14 @@ func (l *lomsService) Pay(ctx context.Context, id int64) (*entity.Order, error) 
 }
 
 func (l *lomsService) Cancel(ctx context.Context, id int64) (*entity.Order, error) {
-	order, err := l.UpdateStatus(ctx, id, entity.StatusCancelled)
-	if err != nil {
-		return nil, err
-	}
-
+	var order *entity.Order
+	var err error
 	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
+		order, err = l.UpdateStatus(ctx, id, entity.StatusCancelled)
+		if err != nil {
+			return err
+		}
+
 		for _, item := range order.Items {
 			if err = l.stocksRepository.Release(ctx, item.Sku, item.Amount); err != nil {
 				return err
@@ -152,16 +155,18 @@ func (l *lomsService) Cancel(ctx context.Context, id int64) (*entity.Order, erro
 }
 
 func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) (*entity.Order, error) {
-	order, err := l.Get(ctx, id)
-	if err != nil {
-		return nil, errors.Join(xerrors.ErrOrderNotFound, err)
-	}
-
-	if order.Status != entity.StatusAwaitingPayment {
-		return nil, xerrors.ErrInvalidStatus
-	}
-
+	var order *entity.Order
+	var err error
 	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
+		order, err = l.orderRepository.GetForUpdate(ctx, id)
+		if err != nil {
+			return errors.Join(xerrors.ErrOrderNotFound, err)
+		}
+
+		if order.Status != entity.StatusAwaitingPayment {
+			return xerrors.ErrInvalidStatus
+		}
+
 		err = l.orderRepository.UpdateStatus(ctx, id, status)
 		return err
 	})

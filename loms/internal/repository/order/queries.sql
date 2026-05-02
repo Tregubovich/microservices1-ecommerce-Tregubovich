@@ -1,16 +1,21 @@
 -- name: Create :exec
 INSERT INTO loms.orders (id, user_id, status)
-VALUES ($1, $2, $3)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(status)::loms.order_status)
 RETURNING id, user_id, status, created_at, updated_at;
 
 -- name: AddItem :exec
 INSERT INTO loms.items (order_id, sku, amount)
-VALUES ($1, $2, $3);
+VALUES (sqlc.arg(order_id), sqlc.arg(sku), sqlc.arg(amount));
 
 -- name: Get :one
 SELECT id, user_id, status, created_at, updated_at
 FROM loms.orders
-WHERE id = $1;
+WHERE id = sqlc.arg(id);
+
+-- name: GetForUpdate :one
+SELECT id, user_id, status, created_at, updated_at
+FROM loms.orders
+WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: ListItems :many
 SELECT sku, amount
@@ -19,6 +24,6 @@ WHERE order_id = $1;
 
 -- name: UpdateStatus :exec
 UPDATE loms.orders
-SET status     = $2,
-    updated_at = $3
-WHERE id = $1;
+SET status     = sqlc.arg(status)::loms.order_status,
+    updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id);

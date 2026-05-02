@@ -89,6 +89,33 @@ func (p *postgresOrderRepository) Get(ctx context.Context, id int64) (*entity.Or
 	}, nil
 }
 
+func (p *postgresOrderRepository) GetForUpdate(ctx context.Context, id int64) (*entity.Order, error) {
+	order, err := p.getQueries(ctx).GetForUpdate(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	items, err := p.getQueries(ctx).ListItems(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	newItems := make([]*entity.Item, len(items))
+	for i, item := range items {
+		newItems[i] = &entity.Item{
+			Sku:    uint32(item.Sku),
+			Amount: uint32(item.Amount),
+		}
+	}
+	return &entity.Order{
+		ID:        order.ID,
+		UserID:    order.UserID,
+		Status:    fromSQLCStatus(order.Status),
+		CreatedAt: order.CreatedAt.Time,
+		UpdatedAt: order.UpdatedAt.Time,
+		Items:     newItems,
+	}, nil
+}
+
 func (p *postgresOrderRepository) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error {
 	return p.getQueries(ctx).UpdateStatus(ctx, sqlc.UpdateStatusParams{
 		ID:     id,

@@ -1,6 +1,6 @@
 -- name: Create :exec
 INSERT INTO loms.products (sku, name, price)
-VALUES ($1, $2, $3);
+VALUES (sqlc.arg(sku), sqlc.arg(name), sqlc.arg(price));
 
 -- name: Get :one
-SELECT sku, name, price FROM loms.products WHERE sku = $1;
+SELECT sku, name, price FROM loms.products WHERE sku = sqlc.arg(sku);

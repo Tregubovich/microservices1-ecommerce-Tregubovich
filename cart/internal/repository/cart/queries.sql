@@ -1,6 +1,6 @@
 -- name: Add :exec
 INSERT INTO cart.items (user_id, sku, amount, name, price)
-VALUES ($1, $2, $3, $4, $5)
+VALUES (sqlc.arg(user_id), sqlc.arg(sku), sqlc.arg(amount), sqlc.arg(name), sqlc.arg(price))
 ON CONFLICT (user_id, sku) DO UPDATE
     SET amount = cart.items.amount + EXCLUDED.amount,
         name   = EXCLUDED.name,
@@ -8,8 +8,8 @@ ON CONFLICT (user_id, sku) DO UPDATE
 
 -- name: Delete :exec
 DELETE FROM cart.items
-WHERE user_id = $1 AND sku = $2;
+WHERE user_id = sqlc.arg(user_id) AND sku = sqlc.arg(sku);
 
 -- name: ListItems :many
 SELECT user_id, sku, amount, name, price FROM cart.items
-WHERE user_id = $1;
+WHERE user_id = sqlc.arg(user_id);

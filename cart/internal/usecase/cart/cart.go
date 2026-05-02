@@ -128,9 +128,6 @@ func (c *cartService) ClearCart(ctx context.Context, userID int64) error {
 }
 
 func (c *cartService) DeleteItem(ctx context.Context, userID int64, sku uint32) error {
-	if _, err := c.productClient.GetProduct(ctx, &product.GetProductRequest{Sku: sku}); err != nil {
-		return xerrors.ErrProductNotFound
-	}
 	err := c.transactor.WithTx(ctx, func(ctx context.Context) error {
 		err := c.cartRepository.Delete(ctx, userID, sku)
 		if err != nil {

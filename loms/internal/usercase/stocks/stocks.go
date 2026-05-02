@@ -11,7 +11,7 @@ import (
 type (
 	stocksRepository interface {
 		Get(ctx context.Context, sku uint32) (uint64, error)
-		Set(ctx context.Context, sku uint32, count uint64) error
+		Set(ctx context.Context, sku uint32, amount uint64) error
 	}
 
 	productRepository interface {

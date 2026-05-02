@@ -10,29 +10,29 @@ import (
 )
 
 const get = `-- name: Get :one
-SELECT count FROM loms.available_stocks WHERE sku = $1
+SELECT count AS amount FROM loms.available_stocks WHERE sku = $1
 `
 
 func (q *Queries) Get(ctx context.Context, sku int32) (int64, error) {
 	row := q.db.QueryRow(ctx, get, sku)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+	var amount int64
+	err := row.Scan(&amount)
+	return amount, err
 }
 
 const release = `-- name: Release :execrows
 UPDATE loms.available_stocks
-SET count = count + $2
-WHERE sku = $1
+SET count = count + $1
+WHERE sku = $2
 `
 
 type ReleaseParams struct {
-	Sku   int32 `json:"sku"`
-	Count int64 `json:"count"`
+	Amount int64 `json:"amount"`
+	Sku    int32 `json:"sku"`
 }
 
 func (q *Queries) Release(ctx context.Context, arg ReleaseParams) (int64, error) {
-	result, err := q.db.Exec(ctx, release, arg.Sku, arg.Count)
+	result, err := q.db.Exec(ctx, release, arg.Amount, arg.Sku)
 	if err != nil {
 		return 0, err
 	}
@@ -41,18 +41,18 @@ func (q *Queries) Release(ctx context.Context, arg ReleaseParams) (int64, error)
 
 const reserve = `-- name: Reserve :execrows
 UPDATE loms.available_stocks
-SET count = count - $2
-WHERE sku = $1
-  AND count >= $2
+SET count = count - $1
+WHERE sku = $2
+  AND count >= $1
 `
 
 type ReserveParams struct {
-	Sku   int32 `json:"sku"`
-	Count int64 `json:"count"`
+	Amount int64 `json:"amount"`
+	Sku    int32 `json:"sku"`
 }
 
 func (q *Queries) Reserve(ctx context.Context, arg ReserveParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reserve, arg.Sku, arg.Count)
+	result, err := q.db.Exec(ctx, reserve, arg.Amount, arg.Sku)
 	if err != nil {
 		return 0, err
 	}
