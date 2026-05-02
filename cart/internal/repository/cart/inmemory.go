@@ -47,8 +47,8 @@ func (i *inMemoryCartRepository) Delete(_ context.Context, userID int64, sku uin
 }
 
 func (i *inMemoryCartRepository) ListItems(_ context.Context, userID int64) ([]*entity.Item, error) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
+	i.mu.RLock()
+	defer i.mu.RUnlock()
 
 	cart, ok := i.carts[userID]
 
