@@ -1,7 +1,7 @@
 package main
 
 import (
-	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -18,10 +20,11 @@ import (
 	"time"
 )
 
+// no external libraries were used specifically
+
 const (
-	staffDirectory      = ".github"
-	defaultMetadata     = "metadata.json"
-	defaultLocalVersion = "version.txt"
+	staffDirectory  = ".github"
+	defaultMetadata = "metadata.json"
 )
 
 type fileMap struct {
@@ -69,7 +72,12 @@ var client = http.Client{
 
 var hwPattern = regexp.MustCompile(`^hw[1-9][0-9]*$`)
 
+const courseCITokenEnv = "COURSE_CI_TOKEN"
+
 func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer cancel()
+
 	metadataPath := filepath.Join(staffDirectory, defaultMetadata)
 
 	force := flag.Bool("force", false, "force update")
@@ -102,16 +110,34 @@ func main() {
 	}
 	fmt.Printf("\n> Homework: %s\n", hwDir)
 
-	token := cmp.Or(os.Getenv("IGOROUTINE_COURSES_GITHUB_TOKEN"), os.Getenv("GITHUB_TOKEN"))
+	token := os.Getenv(courseCITokenEnv)
 
 	if token != "" {
 		fmt.Println("✓ The github token has been processed")
 	}
 
+	cloneURL := sshRepoURL(spec.Owner, spec.Repo)
+	var gitToken string
+
+	if token != "" {
+		cloneURL = httpsRepoURL(spec.Owner, spec.Repo)
+		gitToken = token
+		fmt.Println("✓ Clone repo via token")
+	} else {
+		fmt.Println("✓ Clone repo via SSH")
+	}
+
 	remoteMetadataPath := filepath.ToSlash(filepath.Join(hwDir, "metadata.json"))
-	hwMetaBytes, err := fetchGitHubContentRaw(spec, remoteMetadataPath, token)
+	metadataRepo, err := cloneSparse(ctx, cloneURL, spec.Ref, remoteMetadataPath, nil, gitToken)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "can not fetch homework metadata (%s): %v\n", remoteMetadataPath, err)
+		fmt.Fprintf(os.Stderr, "clone error: %v\n", err)
+		os.Exit(1)
+	}
+	defer os.RemoveAll(metadataRepo)
+
+	hwMetaBytes, err := os.ReadFile(filepath.Join(metadataRepo, remoteMetadataPath))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "can not read homework metadata (%s): %v\n", remoteMetadataPath, err)
 		os.Exit(1)
 	}
 
@@ -129,9 +155,29 @@ func main() {
 	}
 
 	remoteVersionPath := filepath.ToSlash(filepath.Join(hwDir, hwMd.VersionPath))
-	remoteVerBytes, err := fetchGitHubContentRaw(effectiveSpec, remoteVersionPath, token)
+	remoteFiles := make([]fileMap, 0, len(hwMd.Files))
+	for _, fm := range hwMd.Files {
+		if strings.TrimSpace(fm.From) == "" || strings.TrimSpace(fm.To) == "" {
+			fmt.Fprintln(os.Stderr, "from/to missed in files")
+			os.Exit(1)
+		}
+
+		remoteFiles = append(remoteFiles, fileMap{
+			From: filepath.ToSlash(filepath.Join(hwDir, fm.From)),
+			To:   fm.To,
+		})
+	}
+
+	tmpRepo, err := cloneSparse(ctx, cloneURL, effectiveSpec.Ref, remoteVersionPath, remoteFiles, gitToken)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "can not fetch tests repository version (%s): %v\n", remoteVersionPath, err)
+		fmt.Fprintf(os.Stderr, "clone error: %v\n", err)
+		os.Exit(1)
+	}
+	defer os.RemoveAll(tmpRepo)
+
+	remoteVerBytes, err := os.ReadFile(filepath.Join(tmpRepo, remoteVersionPath))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "can not read tests repository version (%s): %v\n", remoteVersionPath, err)
 		os.Exit(1)
 	}
 	remoteVer := strings.TrimSpace(string(remoteVerBytes))
@@ -159,9 +205,9 @@ func main() {
 	}
 
 	if *force {
-		fmt.Printf("↺ Force update, ignore local version %q, remote version %q\n", localVer, remoteVer)
+		fmt.Printf("↺ Force update, ignore local version %q, remote version %q)\n", localVer, remoteVer)
 	} else {
-		fmt.Printf("↺ Download tests: local version %q → remote version %q\n", localVer, remoteVer)
+		fmt.Printf("↺ Fetch tests: local version %q → remote version %q\n", localVer, remoteVer)
 	}
 
 	root, err := os.Getwd()
@@ -179,9 +225,9 @@ func main() {
 		remoteFilePath := filepath.ToSlash(filepath.Join(hwDir, fm.From))
 		fmt.Printf("→ Fetch: %s\n", remoteFilePath)
 
-		content, err := fetchGitHubContentRaw(effectiveSpec, remoteFilePath, token)
+		content, err := os.ReadFile(filepath.Join(tmpRepo, remoteFilePath))
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "  download error %s: %v\n", remoteFilePath, err)
+			fmt.Fprintf(os.Stderr, "  read cloned file %s: %v\n", remoteFilePath, err)
 			os.Exit(1)
 		}
 
@@ -278,13 +324,128 @@ func splitOwnerRepo(s string) (string, string) {
 
 func escapePathSegments(p string) string {
 	parts := strings.Split(p, "/")
+
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
+
 	return strings.Join(parts, "/")
 }
 
-func fetchGitHubContentRaw(spec repoSpec, pathInRepo, token string) ([]byte, error) {
+func cloneSparse(ctx context.Context, repo, ref, versionPath string, files []fileMap, token string) (string, error) {
+	tmp, err := os.MkdirTemp("", "course-tests-*")
+	if err != nil {
+		return "", err
+	}
+
+	var cleanup func()
+	env := os.Environ()
+
+	if token != "" {
+		env, cleanup, err = gitHTTPSAuthEnv(token)
+		if err != nil {
+			os.RemoveAll(tmp)
+			return "", err
+		}
+		defer cleanup()
+	}
+
+	args := []string{
+		"clone",
+		"--depth", "1",
+		"--filter=blob:none",
+		"--no-checkout",
+	}
+
+	if ref != "" {
+		args = append(args, "--branch", ref)
+	}
+
+	args = append(args, repo, tmp)
+
+	if out, err := runGit(ctx, env, args...); err != nil {
+		os.RemoveAll(tmp)
+		return "", fmt.Errorf("git clone failed: %w\n%s", err, out)
+	}
+
+	if out, err := runGit(ctx, env, "-C", tmp, "sparse-checkout", "init", "--no-cone"); err != nil {
+		os.RemoveAll(tmp)
+		return "", fmt.Errorf("git sparse-checkout init failed: %w\n%s", err, out)
+	}
+
+	sparseArgs := []string{"-C", tmp, "sparse-checkout", "set", "--no-cone"}
+
+	for _, f := range files {
+		if from := strings.TrimSpace(f.From); from != "" {
+			sparseArgs = append(sparseArgs, from)
+		}
+	}
+
+	if versionPath = strings.TrimSpace(versionPath); versionPath != "" {
+		sparseArgs = append(sparseArgs, versionPath)
+	}
+
+	if out, err := runGit(ctx, env, sparseArgs...); err != nil {
+		os.RemoveAll(tmp)
+		return "", fmt.Errorf("git sparse-checkout set failed: %w\n%s", err, out)
+	}
+
+	if out, err := runGit(ctx, env, "-C", tmp, "checkout"); err != nil {
+		os.RemoveAll(tmp)
+		return "", fmt.Errorf("git checkout failed: %w\n%s", err, out)
+	}
+
+	return tmp, nil
+}
+
+func runGit(ctx context.Context, env []string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Env = env
+	return cmd.CombinedOutput()
+}
+
+func gitHTTPSAuthEnv(token string) ([]string, func(), error) {
+	dir, err := os.MkdirTemp("", "git-askpass-*")
+	if err != nil {
+		return nil, nil, err
+	}
+
+	askpassPath := filepath.Join(dir, "askpass.sh")
+	script := `#!/bin/sh
+case "$1" in
+	*Username*) echo "x-access-token" ;;
+	*Password*) echo "$COURSE_CI_TOKEN" ;;
+	*) echo "" ;;
+esac
+`
+
+	if err := os.WriteFile(askpassPath, []byte(script), 0o700); err != nil {
+		os.RemoveAll(dir)
+		return nil, nil, err
+	}
+
+	env := append(os.Environ(),
+		"GIT_ASKPASS="+askpassPath,
+		"GIT_TERMINAL_PROMPT=0",
+		courseCITokenEnv+"="+token,
+	)
+
+	cleanup := func() {
+		os.RemoveAll(dir)
+	}
+
+	return env, cleanup, nil
+}
+
+func sshRepoURL(owner, repo string) string {
+	return fmt.Sprintf("git@github.com:%s/%s.git", owner, repo)
+}
+
+func httpsRepoURL(owner, repo string) string {
+	return fmt.Sprintf("https://github.com/%s/%s.git", owner, repo)
+}
+
+func fetchGitHubContentRaw(ctx context.Context, spec repoSpec, pathInRepo, token string) ([]byte, error) {
 	owner := url.PathEscape(spec.Owner)
 	repo := url.PathEscape(spec.Repo)
 	esc := escapePathSegments(pathInRepo)
@@ -300,7 +461,8 @@ func fetchGitHubContentRaw(spec repoSpec, pathInRepo, token string) ([]byte, err
 
 	u.RawQuery = q.Encode()
 
-	req, err := http.NewRequest("GET", u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
+
 	if err != nil {
 		return nil, err
 	}
@@ -313,9 +475,11 @@ func fetchGitHubContentRaw(spec repoSpec, pathInRepo, token string) ([]byte, err
 	}
 
 	resp, err := client.Do(req)
+
 	if err != nil {
 		return nil, err
 	}
+
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
@@ -342,7 +506,7 @@ func safeJoin(root, p string) (string, error) {
 		return "", err
 	}
 
-	if strings.HasPrefix(rel, "..") || rel == ".." {
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", errors.New("the path goes beyond the repository")
 	}
 
