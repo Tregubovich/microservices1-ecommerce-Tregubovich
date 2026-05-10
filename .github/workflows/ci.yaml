@@ -171,4 +171,3 @@ jobs:
             -f docker-compose.test.yml \
             down -v --remove-orphans || true
           docker builder prune --filter "until=24h" -af || true
-          docker image prune -af --filter "until=24h" || true
