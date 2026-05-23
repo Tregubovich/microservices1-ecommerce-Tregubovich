@@ -22,6 +22,8 @@ type (
 type postgresOrderRepository struct {
 	queries sqlc.Querier
 	db      DB
+
+	nextID int64
 }
 
 func NewPostgresOrderRepository(db DB) *postgresOrderRepository {
@@ -38,15 +40,25 @@ func (p *postgresOrderRepository) getQueries(ctx context.Context) sqlc.Querier {
 	return p.queries
 }
 
-func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Order) error {
+func (p *postgresOrderRepository) Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error) {
+	p.nextID++
+	curTime := time.Now()
+	order := &entity.Order{
+		ID:        p.nextID,
+		UserID:    userID,
+		Status:    entity.StatusAwaitingPayment,
+		CreatedAt: curTime,
+		UpdatedAt: curTime,
+		Items:     items,
+	}
 	err := p.getQueries(ctx).Create(ctx, sqlc.CreateParams{
 		ID:     order.ID,
 		UserID: order.UserID,
-		Status: toSQLCStatus(order.Status),
+		Status: toSQLCStatus(entity.StatusAwaitingPayment),
 	})
 
 	if err != nil {
-		return err
+		return order, err
 	}
 
 	for _, item := range order.Items {
@@ -56,11 +68,11 @@ func (p *postgresOrderRepository) Create(ctx context.Context, order *entity.Orde
 			Amount:  int32(item.Amount),
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
-	return nil
+	return order, nil
 }
 
 func (p *postgresOrderRepository) Get(ctx context.Context, id int64) (*entity.Order, error) {
@@ -117,7 +129,7 @@ func (p *postgresOrderRepository) GetForUpdate(ctx context.Context, id int64) (*
 	}, nil
 }
 
-func (p *postgresOrderRepository) UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error {
+func (p *postgresOrderRepository) SetStatus(ctx context.Context, id int64, status entity.OrderStatus) error {
 	return p.getQueries(ctx).UpdateStatus(ctx, sqlc.UpdateStatusParams{
 		ID:     id,
 		Status: toSQLCStatus(status),
@@ -126,38 +138,4 @@ func (p *postgresOrderRepository) UpdateStatus(ctx context.Context, id int64, st
 			Valid: true,
 		},
 	})
-}
-
-func toSQLCStatus(status entity.OrderStatus) sqlc.LomsOrderStatus {
-	switch status {
-	case entity.StatusNew:
-		return sqlc.LomsOrderStatusNew
-	case entity.StatusAwaitingPayment:
-		return sqlc.LomsOrderStatusAwaitingpayment
-	case entity.StatusFailed:
-		return sqlc.LomsOrderStatusFailed
-	case entity.StatusPaid:
-		return sqlc.LomsOrderStatusPaid
-	case entity.StatusCancelled:
-		return sqlc.LomsOrderStatusCancelled
-	default:
-		return sqlc.LomsOrderStatusNew
-	}
-}
-
-func fromSQLCStatus(status sqlc.LomsOrderStatus) entity.OrderStatus {
-	switch status {
-	case sqlc.LomsOrderStatusNew:
-		return entity.StatusNew
-	case sqlc.LomsOrderStatusAwaitingpayment:
-		return entity.StatusAwaitingPayment
-	case sqlc.LomsOrderStatusFailed:
-		return entity.StatusFailed
-	case sqlc.LomsOrderStatusPaid:
-		return entity.StatusPaid
-	case sqlc.LomsOrderStatusCancelled:
-		return entity.StatusCancelled
-	default:
-		return entity.StatusNew
-	}
 }

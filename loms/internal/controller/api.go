@@ -10,12 +10,17 @@ type API struct {
 	lomssrv.UnimplementedLomsServer
 	productsrv.UnimplementedProductServiceServer
 	stockssrv.UnimplementedStocksServer
+
 	LomsServer     lomssrv.LomsServer
 	ProductsServer productsrv.ProductServiceServer
 	StocksServer   stockssrv.StocksServer
 }
 
-func NewAPI(lomsServer lomssrv.LomsServer, productServer productsrv.ProductServiceServer, stocksServer stockssrv.StocksServer) *API {
+func New(
+	lomsServer lomssrv.LomsServer,
+	productServer productsrv.ProductServiceServer,
+	stocksServer stockssrv.StocksServer,
+) *API {
 	return &API{
 		LomsServer:     lomsServer,
 		ProductsServer: productServer,

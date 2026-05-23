@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -56,7 +55,7 @@ func TestInMemoryCartRepositoryDeleteNotInCart(t *testing.T) {
 
 	err := repo.Delete(context.Background(), 1, 10)
 
-	require.ErrorIs(t, err, xerrors.ErrItemNotInCart)
+	require.ErrorIs(t, err, ErrItemNotInCart)
 }
 
 func TestInMemoryCartRepositoryDeleteSuccess(t *testing.T) {

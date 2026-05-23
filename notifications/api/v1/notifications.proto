@@ -18,8 +18,8 @@ service Notifications {
 }
 
 message SendNotificationRequest {
-  int64 user_id = 1;
-  int64 order_id = 2;
+  int64 user_id = 1 [(validate.rules).int64 = {gte: 0}];
+  int64 order_id = 2 [(validate.rules).int64 = {gte: 0}];
   OrderStatus status = 3;
 }
 

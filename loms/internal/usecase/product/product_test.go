@@ -7,7 +7,6 @@ import (
 	"testing/synctest"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
@@ -87,7 +86,7 @@ func TestGetProductNotFound(t *testing.T) {
 		got, err := service.GetProduct(context.Background(), 10)
 		require.Nil(t, got)
 		require.Error(t, err)
-		require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+		require.ErrorIs(t, err, ErrProductNotFound)
 		require.ErrorIs(t, err, expectedErr)
 	})
 }

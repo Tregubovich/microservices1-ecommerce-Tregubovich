@@ -31,7 +31,7 @@ func TestPostgresOrderRepositoryCreateSuccess(t *testing.T) {
 	order := &entity.Order{
 		ID:     1,
 		UserID: 10,
-		Status: entity.StatusNew,
+		Status: entity.StatusAwaitingPayment,
 		Items: []*entity.Item{
 			{Sku: 1, Amount: 2},
 			{Sku: 2, Amount: 3},
@@ -42,7 +42,7 @@ func TestPostgresOrderRepositoryCreateSuccess(t *testing.T) {
 		Create(gomock.Any(), sqlc.CreateParams{
 			ID:     1,
 			UserID: 10,
-			Status: sqlc.LomsOrderStatusNew,
+			Status: sqlc.LomsOrderStatusAwaitingpayment,
 		}).
 		Return(nil)
 
@@ -62,8 +62,12 @@ func TestPostgresOrderRepositoryCreateSuccess(t *testing.T) {
 		}).
 		Return(nil)
 
-	err := repo.Create(context.Background(), order)
+	got, err := repo.Create(context.Background(), order.UserID, order.Items)
 	require.NoError(t, err)
+
+	require.Equal(t, order.UserID, got.UserID)
+	require.Equal(t, order.Status, got.Status)
+	require.Equal(t, order.Items, got.Items)
 }
 
 func TestPostgresOrderRepositoryCreateError(t *testing.T) {
@@ -72,13 +76,11 @@ func TestPostgresOrderRepositoryCreateError(t *testing.T) {
 
 	repo, q := newRepo(ctrl)
 
-	order := &entity.Order{ID: 1, UserID: 10}
-
 	q.EXPECT().
 		Create(gomock.Any(), gomock.Any()).
 		Return(errors.New("db error"))
 
-	err := repo.Create(context.Background(), order)
+	_, err := repo.Create(context.Background(), 10, []*entity.Item{})
 	require.Error(t, err)
 }
 
@@ -104,7 +106,7 @@ func TestPostgresOrderRepositoryCreateItemError(t *testing.T) {
 		AddItem(gomock.Any(), gomock.Any()).
 		Return(errors.New("item error"))
 
-	err := repo.Create(context.Background(), order)
+	_, err := repo.Create(context.Background(), order.UserID, order.Items)
 	require.Error(t, err)
 }
 
@@ -202,7 +204,7 @@ func TestPostgresOrderRepositoryUpdateStatus(t *testing.T) {
 			return nil
 		})
 
-	err := repo.UpdateStatus(context.Background(), 1, entity.StatusCancelled)
+	err := repo.SetStatus(context.Background(), 1, entity.StatusCancelled)
 
 	require.NoError(t, err)
 }

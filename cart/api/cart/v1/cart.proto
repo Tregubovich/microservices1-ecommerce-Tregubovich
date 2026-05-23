@@ -48,37 +48,48 @@ service Cart {
 }
 
 message Item {
-  uint32 sku = 1;
-  uint32 count = 2;
-  string name = 3;
-  uint32 price = 4;
+  uint32 sku = 1 [(validate.rules).uint32 = {gt: 0}];
+  uint32 count = 2 [(validate.rules).uint32 = {gt: 0}];
+  string name = 3 [(validate.rules).string = {
+    min_len: 1,
+    max_len: 256
+  }];
+  uint32 price = 4 [(validate.rules).uint32 = {gt: 0}];
 }
 
-message AddItemRequest{
-  int64 user_id = 1;
-  uint32 sku = 2;
-  uint32 count = 3;
+message AddItemRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
+  uint32 sku = 2 [(validate.rules).uint32 = {gt: 0}];
+  uint32 count = 3 [(validate.rules).uint32 = {gt: 0}];
 }
 
-message DeleteItemRequest{
-  int64 user_id = 1;
-  uint32 sku = 2;
+message DeleteItemRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
+  uint32 sku = 2 [(validate.rules).uint32 = {gt: 0}];
 }
 
-message ListCartRequest{
-  int64 user_id = 1;
-}
-message ListCartResponse{
-  repeated Item items = 1;
-  uint32 total_price = 2;
+message ListCartRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
 
-message ClearCartRequest{
-  int64 user_id = 1;
+message ListCartResponse {
+  repeated Item items = 1 [
+    (validate.rules).repeated = {
+      min_items: 1
+    }
+  ];
+
+  uint32 total_price = 2 [(validate.rules).uint32 = {gte: 0}];
 }
-message CheckoutCartRequest{
-  int64 user_id = 1;
+
+message ClearCartRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
-message CheckoutCartResponse{
-  int64 order_id = 1;
+
+message CheckoutCartRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
+}
+
+message CheckoutCartResponse {
+  int64 order_id = 1 [(validate.rules).int64 = {gt: 0}];
 }

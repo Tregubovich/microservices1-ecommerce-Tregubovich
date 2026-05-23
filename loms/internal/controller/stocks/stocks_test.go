@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	stocksMocks "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/stocks/mocks"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/stocks"
 	stocksv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -49,7 +49,7 @@ func TestGetStockNotFound(t *testing.T) {
 
 	service.EXPECT().
 		GetStock(gomock.Any(), uint32(10)).
-		Return(uint64(0), xerrors.ErrProductNotFound).
+		Return(uint64(0), stocks.ErrProductNotFound).
 		Times(1)
 
 	resp, err := server.GetStock(context.Background(), req)

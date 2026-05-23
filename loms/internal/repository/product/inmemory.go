@@ -2,10 +2,15 @@ package product
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+)
+
+var (
+	ErrSkuAlreadyInUse = errors.New("sku already in use")
+	ErrProductNotFound = errors.New("product not found")
 )
 
 type inMemoryProductRepository struct {
@@ -24,7 +29,7 @@ func (i *inMemoryProductRepository) Create(_ context.Context, product *entity.Pr
 	defer i.mu.Unlock()
 
 	if _, ok := i.products[product.Sku]; ok {
-		return xerrors.ErrSkuAlreadyInUse
+		return ErrSkuAlreadyInUse
 	}
 	i.products[product.Sku] = product
 	return nil
@@ -36,7 +41,7 @@ func (i *inMemoryProductRepository) Get(_ context.Context, sku uint32) (*entity.
 
 	product, ok := i.products[sku]
 	if !ok || sku != product.Sku {
-		return nil, xerrors.ErrProductNotFound
+		return nil, ErrProductNotFound
 	}
 	return product, nil
 }

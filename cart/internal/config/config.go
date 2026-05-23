@@ -14,16 +14,17 @@ type (
 		}
 
 		GRPC struct {
+			Addr        string `env:"GRPC_ADDR" envDefault:"localhost"`
 			Port        string `env:"GRPC_PORT" envDefault:"50051"`
 			GatewayPort string `env:"GRPC_GATEWAY_PORT" envDefault:"8080"`
 		}
 
 		PG struct {
-			Host     string `env:"POSTGRES_HOST" envDefault:"localhost"`
-			Port     string `env:"POSTGRES_PORT" envDefault:"5432"`
-			DB       string `env:"POSTGRES_DB" envDefault:"ecommerce"`
-			User     string `env:"POSTGRES_USER" envDefault:"ecommerce_user"`
-			Password string `env:"POSTGRES_PASSWORD" envDefault:"12345"`
+			Host     string `env:"POSTGRES_HOST"`
+			Port     string `env:"POSTGRES_PORT"`
+			DB       string `env:"POSTGRES_DB"`
+			User     string `env:"POSTGRES_USER"`
+			Password string `env:"POSTGRES_PASSWORD"`
 		}
 	}
 )

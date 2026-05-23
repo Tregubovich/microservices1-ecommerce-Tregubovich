@@ -41,37 +41,51 @@ service Loms {
 }
 
 message Item {
-  uint32 sku = 1;
-  uint32 count = 2;
+  uint32 sku = 1 [(validate.rules).uint32 = {gt: 0}];
+  uint32 count = 2 [(validate.rules).uint32 = {gt: 0}];
 }
 
-message CreateOrderRequest{
-  int64 user_id = 1;
-  repeated Item items = 2;
+message CreateOrderRequest {
+  int64 user_id = 1 [(validate.rules).int64 = {gt: 0}];
+  repeated Item items = 2 [
+    (validate.rules).repeated = {
+      min_items: 1
+    }
+  ];
 }
 
-message CreateOrderResponse{
-  int64 order_id = 1;
+message CreateOrderResponse {
+  int64 order_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
 
-message GetOrderRequest{
-  int64 order_id = 1;
+message GetOrderRequest {
+  int64 order_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
 
-message GetOrderResponse{
-  OrderStatus status = 1;
-  int64 user_id = 2;
-  repeated Item items = 3;
-  google.protobuf.Timestamp created_at = 4;
-  google.protobuf.Timestamp updated_at = 5;
+message GetOrderResponse {
+  OrderStatus status = 1 [
+    (validate.rules).enum = {not_in: [0]}
+  ];
+  int64 user_id = 2 [(validate.rules).int64 = {gt: 0}];
+  repeated Item items = 3 [
+    (validate.rules).repeated = {
+      min_items: 1
+    }
+  ];
+  google.protobuf.Timestamp created_at = 4 [
+    (validate.rules).timestamp = {required: true}
+  ];
+  google.protobuf.Timestamp updated_at = 5 [
+    (validate.rules).timestamp = {required: true}
+  ];
 }
 
-message PayOrderRequest{
-  int64 order_id = 1;
+message PayOrderRequest {
+  int64 order_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
 
-message CancelOrderRequest{
-  int64 order_id = 1;
+message CancelOrderRequest {
+  int64 order_id = 1 [(validate.rules).int64 = {gt: 0}];
 }
 
 enum OrderStatus {

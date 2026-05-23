@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/port"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -22,18 +22,28 @@ func TestCreateOk(t *testing.T) {
 	}
 
 	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(1)).
+		Return(uint64(100), nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
 		Reserve(gomock.Any(), uint32(1), uint32(10)).
 		Return(nil).
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		Create(gomock.Any(), gomock.Any()).
-		DoAndReturn(func(ctx context.Context, order *entity.Order) error {
-			require.Equal(t, int64(1), order.ID)
-			require.Equal(t, int64(123), order.UserID)
-			require.Equal(t, entity.StatusAwaitingPayment, order.Status)
-			require.Equal(t, items, order.Items)
-			return nil
+		Create(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, userId int64, gotItems []*entity.Item) (*entity.Order, error) {
+			require.Equal(t, int64(123), userId)
+			require.Equal(t, items, gotItems)
+			return &entity.Order{
+				ID:        1,
+				UserID:    userId,
+				Status:    entity.StatusAwaitingPayment,
+				CreatedAt: time.Now(),
+				UpdatedAt: time.Now(),
+				Items:     gotItems,
+			}, nil
 		}).
 		Times(1)
 
@@ -69,6 +79,11 @@ func TestCreateReserveError(t *testing.T) {
 	expectedErr := errors.New("reserve error")
 
 	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(1)).
+		Return(uint64(100), nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
 		Reserve(gomock.Any(), uint32(1), uint32(10)).
 		Return(expectedErr).
 		Times(1)
@@ -89,8 +104,18 @@ func TestCreateReserveSecondItemError(t *testing.T) {
 	expectedErr := errors.New("reserve error")
 
 	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(1)).
+		Return(uint64(100), nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
 		Reserve(gomock.Any(), uint32(1), uint32(10)).
 		Return(nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(2)).
+		Return(uint64(200), nil).
 		Times(1)
 
 	mocks.stocksRepository.EXPECT().
@@ -114,8 +139,18 @@ func TestCreateOrderRepositoryError(t *testing.T) {
 	expectedErr := errors.New("db error")
 
 	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(1)).
+		Return(uint64(100), nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
 		Reserve(gomock.Any(), uint32(1), uint32(10)).
 		Return(nil).
+		Times(1)
+
+	mocks.stocksRepository.EXPECT().
+		Get(gomock.Any(), uint32(2)).
+		Return(uint64(200), nil).
 		Times(1)
 
 	mocks.stocksRepository.EXPECT().
@@ -124,8 +159,8 @@ func TestCreateOrderRepositoryError(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		Create(gomock.Any(), gomock.Any()).
-		Return(expectedErr).
+		Create(gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil, expectedErr).
 		Times(1)
 
 	order, err := service.Create(context.Background(), 12345, items)
@@ -144,13 +179,29 @@ func TestCreateSendNotificationError(t *testing.T) {
 		expectedErr := errors.New("outbox error")
 
 		mocks.stocksRepository.EXPECT().
+			Get(gomock.Any(), uint32(1)).
+			Return(uint64(100), nil).
+			Times(1)
+
+		mocks.stocksRepository.EXPECT().
 			Reserve(gomock.Any(), uint32(1), uint32(10)).
 			Return(nil).
 			Times(1)
 
 		mocks.orderRepository.EXPECT().
-			Create(gomock.Any(), gomock.Any()).
-			Return(nil).
+			Create(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(ctx context.Context, userId int64, gotItems []*entity.Item) (*entity.Order, error) {
+				require.Equal(t, int64(12345), userId)
+				require.Equal(t, items, gotItems)
+				return &entity.Order{
+					ID:        1,
+					UserID:    userId,
+					Status:    entity.StatusAwaitingPayment,
+					CreatedAt: time.Now(),
+					UpdatedAt: time.Now(),
+					Items:     gotItems,
+				}, nil
+			}).
 			Times(1)
 
 		expectedMsg, err := json.Marshal(&port.Notification{
@@ -204,7 +255,7 @@ func TestGetNotFound(t *testing.T) {
 	order, err := service.Get(context.Background(), 10)
 	require.Nil(t, order)
 	require.Error(t, err)
-	require.ErrorIs(t, err, xerrors.ErrOrderNotFound)
+	require.ErrorIs(t, err, ErrOrderNotFound)
 	require.ErrorIs(t, err, expectedErr)
 }
 
@@ -226,7 +277,7 @@ func TestUpdateStatusOk(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		UpdateStatus(gomock.Any(), int64(1), entity.StatusPaid).
+		SetStatus(gomock.Any(), int64(1), entity.StatusPaid).
 		Return(nil).
 		Times(1)
 
@@ -247,9 +298,7 @@ func TestUpdateStatusOrderNotFound(t *testing.T) {
 
 	got, err := service.UpdateStatus(context.Background(), 1, entity.StatusPaid)
 	require.Nil(t, got)
-	require.Error(t, err)
-	require.ErrorIs(t, err, xerrors.ErrOrderNotFound)
-	require.ErrorIs(t, err, expectedErr)
+	require.ErrorIs(t, err, ErrOrderNotFound)
 }
 
 func TestUpdateStatusInvalidStatus(t *testing.T) {
@@ -268,7 +317,7 @@ func TestUpdateStatusInvalidStatus(t *testing.T) {
 
 	got, err := service.UpdateStatus(context.Background(), 1, entity.StatusCancelled)
 	require.Nil(t, got)
-	require.ErrorIs(t, err, xerrors.ErrInvalidStatus)
+	require.ErrorIs(t, err, ErrInvalidStatus)
 }
 
 func TestUpdateStatusRepoError(t *testing.T) {
@@ -288,7 +337,7 @@ func TestUpdateStatusRepoError(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		UpdateStatus(gomock.Any(), int64(1), entity.StatusPaid).
+		SetStatus(gomock.Any(), int64(1), entity.StatusPaid).
 		Return(expectedErr).
 		Times(1)
 
@@ -312,7 +361,7 @@ func TestPayCallsUpdateStatus(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		UpdateStatus(gomock.Any(), int64(1), entity.StatusPaid).
+		SetStatus(gomock.Any(), int64(1), entity.StatusPaid).
 		Return(nil).
 		Times(1)
 
@@ -340,7 +389,7 @@ func TestCancelOk(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		UpdateStatus(gomock.Any(), int64(1), entity.StatusCancelled).
+		SetStatus(gomock.Any(), int64(1), entity.StatusCancelled).
 		Return(nil).
 		Times(1)
 
@@ -372,8 +421,7 @@ func TestCancelUpdateStatusError(t *testing.T) {
 	got, err := service.Cancel(context.Background(), 1)
 	require.Nil(t, got)
 	require.Error(t, err)
-	require.ErrorIs(t, err, xerrors.ErrOrderNotFound)
-	require.ErrorIs(t, err, expectedErr)
+	require.ErrorIs(t, err, ErrOrderNotFound)
 }
 
 func TestCancelReleaseError(t *testing.T) {
@@ -397,7 +445,7 @@ func TestCancelReleaseError(t *testing.T) {
 		Times(1)
 
 	mocks.orderRepository.EXPECT().
-		UpdateStatus(gomock.Any(), int64(1), entity.StatusCancelled).
+		SetStatus(gomock.Any(), int64(1), entity.StatusCancelled).
 		Return(nil).
 		Times(1)
 

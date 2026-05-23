@@ -3,7 +3,6 @@ package stocks
 import (
 	"context"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	sqlc "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks/sqlc"
 	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +60,7 @@ func (p *postgresStocksRepository) Reserve(ctx context.Context, sku uint32, amou
 		return err
 	}
 	if rows == 0 {
-		return xerrors.ErrInsufficientStock
+		return ErrInsufficientStock
 	}
 	return nil
 }

@@ -7,7 +7,7 @@ import (
 
 	productMocks "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/product/mocks"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/product"
 	productv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -96,7 +96,7 @@ func TestGetProductNotFound(t *testing.T) {
 
 	service.EXPECT().
 		GetProduct(gomock.Any(), uint32(10)).
-		Return(nil, xerrors.ErrProductNotFound).
+		Return(nil, product.ErrProductNotFound).
 		Times(1)
 
 	resp, err := server.GetProduct(context.Background(), req)

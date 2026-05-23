@@ -33,14 +33,8 @@ func TestSendNotificationSuccess(t *testing.T) {
 		Status:  notifications.OrderStatus_ORDER_STATUS_PAID,
 	}
 
-	expected := &entity.CallbackPayload{
-		UserID:  10,
-		OrderID: 20,
-		Status:  string(notifications.OrderStatus_ORDER_STATUS_PAID),
-	}
-
 	service.EXPECT().
-		Send(gomock.Any(), expected).
+		Send(gomock.Any(), int64(10), int64(20), entity.StatusPaid).
 		Return(nil)
 
 	resp, err := server.SendNotification(context.Background(), req)
@@ -59,7 +53,7 @@ func TestSendNotificationServiceError(t *testing.T) {
 	}
 
 	service.EXPECT().
-		Send(gomock.Any(), gomock.Any()).
+		Send(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(errors.New("send failed"))
 
 	resp, err := server.SendNotification(context.Background(), req)

@@ -26,13 +26,14 @@ service Stocks {
 }
 
 message SetStockRequest {
-  uint32 sku = 1;
-  uint64 count = 2;
+  uint32 sku = 1 [(validate.rules).uint32 = {gt: 0}];
+  uint64 count = 2 [(validate.rules).uint64 = {gte: 0}];
 }
 
-message GetStockRequest{
-  uint32 sku = 1;
+message GetStockRequest {
+  uint32 sku = 1 [(validate.rules).uint32 = {gt: 0}];
 }
-message GetStockResponse{
-  uint64 count = 1;
+
+message GetStockResponse {
+  uint64 count = 1 [(validate.rules).uint64 = {gte: 0}];
 }

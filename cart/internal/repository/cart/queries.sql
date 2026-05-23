@@ -10,6 +10,10 @@ ON CONFLICT (user_id, sku) DO UPDATE
 DELETE FROM cart.items
 WHERE user_id = sqlc.arg(user_id) AND sku = sqlc.arg(sku);
 
+-- name: Clear :exec
+DELETE FROM cart.items
+WHERE user_id = sqlc.arg(user_id);
+
 -- name: ListItems :many
 SELECT user_id, sku, amount, name, price FROM cart.items
 WHERE user_id = sqlc.arg(user_id);

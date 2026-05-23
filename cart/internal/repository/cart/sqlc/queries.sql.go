@@ -37,6 +37,16 @@ func (q *Queries) Add(ctx context.Context, arg AddParams) error {
 	return err
 }
 
+const clear = `-- name: Clear :exec
+DELETE FROM cart.items
+WHERE user_id = $1
+`
+
+func (q *Queries) Clear(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, clear, userID)
+	return err
+}
+
 const delete = `-- name: Delete :exec
 DELETE FROM cart.items
 WHERE user_id = $1 AND sku = $2

@@ -3,12 +3,11 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	notificationsclient "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/adapter/notifications/grpc"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/config"
@@ -23,14 +22,15 @@ import (
 	productrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/product"
 	stocksrepository "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks"
 	transactor "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/transactor"
-	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms"
-	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/product"
-	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/stocks"
+	lomsusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/loms"
+	productusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/product"
+	stocksusecase "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/stocks"
 	db "github.com/igoroutine-courses/microservices.ecommerce.loms/migrations"
 	lomssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
 	productsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	stockssrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/reflection"
 
 	grpcruntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
@@ -71,11 +71,10 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	if err != nil {
 		logger.Fatal("failed to connect to server", zap.Error(err))
+		return
 	}
 
-	defer func() {
-		notificationsConnection.Close()
-	}()
+	defer notificationsConnection.Close()
 
 	notificationClient := notificationsclient.NewNotificationsClient(notificationsConnection)
 
@@ -87,7 +86,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	productServer := product.NewProductServer(productService)
 	stocksServer := stocks.NewStocksServer(stocksService)
 
-	api := controller.NewAPI(lomsServer, productServer, stocksServer)
+	api := controller.New(lomsServer, productServer, stocksServer)
 
 	globalOutboxHandler := func(kind entity.Kind) (outbox.KindHandler, error) {
 		switch kind {
@@ -108,35 +107,40 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 		cfg.Outbox.TTL,
 	)
 
-	go runRest(ctx, logger, cfg)
-	go runGrpc(logger, cfg, api)
+	group := errgroup.Group{}
+	group.Go(func() error {
+		return runRest(ctx, logger, cfg)
+	})
+	group.Go(func() error {
+		return runGrpc(logger, cfg, api)
+	})
 
 	<-ctx.Done()
-	time.Sleep(time.Second)
+	err = group.Wait()
+	if err != nil {
+		logger.Error("can't run service cart", zap.Error(err))
+	}
 }
 
-func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
+func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) error {
 	mux := grpcruntime.NewServeMux()
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 
-	address := "localhost:" + cfg.GRPC.Port
+	address := net.JoinHostPort(cfg.GRPC.Addr, cfg.GRPC.Port)
 
 	err := lomssrv.RegisterLomsHandlerFromEndpoint(ctx, mux, address, opts)
 	if err != nil {
-		logger.Error("can not register grpc gateway", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not register grpc gateway: %w", err)
 	}
 
 	err = productsrv.RegisterProductServiceHandlerFromEndpoint(ctx, mux, address, opts)
 	if err != nil {
-		logger.Error("can not register grpc gateway", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not register grpc gateway: %w", err)
 	}
 
 	err = stockssrv.RegisterStocksHandlerFromEndpoint(ctx, mux, address, opts)
 	if err != nil {
-		logger.Error("can not register grpc gateway", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not register grpc gateway: %w", err)
 	}
 
 	gatewayPort := ":" + cfg.GRPC.GatewayPort
@@ -144,17 +148,17 @@ func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
 
 	handler := corsHandler(mux)
 	if err = http.ListenAndServe(gatewayPort, handler); err != nil {
-		logger.Error("gateway listen error", zap.Error(err))
+		return fmt.Errorf("gateway listen error: %w", err)
 	}
+	return nil
 }
 
-func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
+func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) error {
 	port := ":" + cfg.GRPC.Port
 	lis, err := net.Listen("tcp", port)
 
 	if err != nil {
-		logger.Error("can not open tcp socket", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not open tcp socket: %w", err)
 	}
 
 	s := grpc.NewServer()
@@ -167,8 +171,9 @@ func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
 	logger.Info("grpc server listening at port", zap.String("port", port))
 
 	if err = s.Serve(lis); err != nil {
-		logger.Error("grpc server listen error", zap.Error(err))
+		return fmt.Errorf("grpc server listen error: %w", err)
 	}
+	return nil
 }
 
 func corsHandler(next http.Handler) http.Handler {

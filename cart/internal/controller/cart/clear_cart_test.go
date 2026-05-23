@@ -13,13 +13,13 @@ import (
 )
 
 func TestClearCartSuccess(t *testing.T) {
-	server, service := setup(t)
+	server, _, cartService := setup(t)
 
 	req := &cartv1.ClearCartRequest{
 		UserId: 1,
 	}
 
-	service.EXPECT().
+	cartService.EXPECT().
 		ClearCart(gomock.Any(), int64(1)).
 		Return(nil).
 		Times(1)
@@ -30,13 +30,13 @@ func TestClearCartSuccess(t *testing.T) {
 }
 
 func TestClearCartInternalError(t *testing.T) {
-	server, service := setup(t)
+	server, _, cartService := setup(t)
 
 	req := &cartv1.ClearCartRequest{
 		UserId: 1,
 	}
 
-	service.EXPECT().
+	cartService.EXPECT().
 		ClearCart(gomock.Any(), int64(1)).
 		Return(errors.New("db error")).
 		Times(1)

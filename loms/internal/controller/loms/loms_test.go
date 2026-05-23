@@ -7,7 +7,7 @@ import (
 
 	lomsMocks "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/loms/mocks"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/loms"
 	lomsv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -18,10 +18,10 @@ import (
 func setup(t *testing.T) (*lomsServer, *lomsMocks.MocklomsService) {
 	ctrl := gomock.NewController(t)
 
-	svc := lomsMocks.NewMocklomsService(ctrl)
-	server := NewLomsServer(svc)
+	service := lomsMocks.NewMocklomsService(ctrl)
+	server := NewLomsServer(service)
 
-	return server, svc
+	return server, service
 }
 
 func TestCreateOrderSuccess(t *testing.T) {
@@ -29,6 +29,16 @@ func TestCreateOrderSuccess(t *testing.T) {
 
 	req := &lomsv1.CreateOrderRequest{
 		UserId: 123,
+		Items: []*lomsv1.Item{
+			{
+				Sku:   1,
+				Count: 10,
+			},
+			{
+				Sku:   2,
+				Count: 20,
+			},
+		},
 	}
 
 	service.EXPECT().
@@ -42,15 +52,36 @@ func TestCreateOrderSuccess(t *testing.T) {
 	require.Equal(t, int64(1), resp.OrderId)
 }
 
+func TestCreateOrderEmptyCart(t *testing.T) {
+	server, _ := setup(t)
+
+	_, err := server.CreateOrder(context.Background(), &lomsv1.CreateOrderRequest{
+		UserId: 1,
+	})
+
+	st, _ := status.FromError(err)
+	require.Equal(t, codes.InvalidArgument, st.Code())
+}
+
 func TestCreateOrderNotFound(t *testing.T) {
 	server, service := setup(t)
 
 	service.EXPECT().
 		Create(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil, xerrors.ErrOrderNotFound)
+		Return(nil, loms.ErrOrderNotFound)
 
 	_, err := server.CreateOrder(context.Background(), &lomsv1.CreateOrderRequest{
 		UserId: 1,
+		Items: []*lomsv1.Item{
+			{
+				Sku:   1,
+				Count: 10,
+			},
+			{
+				Sku:   2,
+				Count: 20,
+			},
+		},
 	})
 
 	st, _ := status.FromError(err)
@@ -62,10 +93,20 @@ func TestCreateOrderInsufficientStock(t *testing.T) {
 
 	service.EXPECT().
 		Create(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil, xerrors.ErrInsufficientStock)
+		Return(nil, loms.ErrInsufficientStock)
 
 	_, err := server.CreateOrder(context.Background(), &lomsv1.CreateOrderRequest{
 		UserId: 1,
+		Items: []*lomsv1.Item{
+			{
+				Sku:   1,
+				Count: 10,
+			},
+			{
+				Sku:   2,
+				Count: 20,
+			},
+		},
 	})
 
 	st, _ := status.FromError(err)
@@ -77,10 +118,20 @@ func TestCreateOrderInternalError(t *testing.T) {
 
 	service.EXPECT().
 		Create(gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(nil, errors.New("boom"))
+		Return(nil, errors.New("error"))
 
 	_, err := server.CreateOrder(context.Background(), &lomsv1.CreateOrderRequest{
 		UserId: 1,
+		Items: []*lomsv1.Item{
+			{
+				Sku:   1,
+				Count: 10,
+			},
+			{
+				Sku:   2,
+				Count: 20,
+			},
+		},
 	})
 
 	st, _ := status.FromError(err)
@@ -112,7 +163,7 @@ func TestGetOrderNotFound(t *testing.T) {
 
 	service.EXPECT().
 		Get(gomock.Any(), int64(1)).
-		Return(nil, xerrors.ErrOrderNotFound)
+		Return(nil, loms.ErrOrderNotFound)
 
 	_, err := server.GetOrder(context.Background(), &lomsv1.GetOrderRequest{
 		OrderId: 1,
@@ -141,7 +192,7 @@ func TestPayOrderInvalidStatus(t *testing.T) {
 
 	service.EXPECT().
 		Pay(gomock.Any(), gomock.Any()).
-		Return(nil, xerrors.ErrInvalidStatus)
+		Return(nil, loms.ErrInvalidStatus)
 
 	_, err := server.PayOrder(context.Background(), &lomsv1.PayOrderRequest{
 		OrderId: 1,
@@ -156,7 +207,7 @@ func TestPayOrderNotFound(t *testing.T) {
 
 	service.EXPECT().
 		Pay(gomock.Any(), gomock.Any()).
-		Return(nil, xerrors.ErrOrderNotFound)
+		Return(nil, loms.ErrOrderNotFound)
 
 	_, err := server.PayOrder(context.Background(), &lomsv1.PayOrderRequest{
 		OrderId: 1,
@@ -185,7 +236,7 @@ func TestCancelOrderInvalidStatus(t *testing.T) {
 
 	service.EXPECT().
 		Cancel(gomock.Any(), gomock.Any()).
-		Return(nil, xerrors.ErrInvalidStatus)
+		Return(nil, loms.ErrInvalidStatus)
 
 	_, err := server.CancelOrder(context.Background(), &lomsv1.CancelOrderRequest{
 		OrderId: 1,

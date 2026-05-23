@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
@@ -38,7 +37,7 @@ func TestGetStockRepoError(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, uint64(0), cnt)
 
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 	require.ErrorIs(t, err, expectedErr)
 }
 
@@ -71,7 +70,7 @@ func TestSetStockProductNotFound(t *testing.T) {
 
 	err := service.SetStock(context.Background(), 10, 500)
 	require.Error(t, err)
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 	require.ErrorIs(t, err, expectedErr)
 }
 

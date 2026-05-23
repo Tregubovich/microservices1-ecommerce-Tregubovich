@@ -17,6 +17,10 @@ func NewStocksClient(connection *grpc.ClientConn) *stocksClient {
 	}
 }
 
-func (s *stocksClient) GetStock(ctx context.Context, request *grpcstocks.GetStockRequest) (*grpcstocks.GetStockResponse, error) {
-	return s.client.GetStock(ctx, request)
+func (s *stocksClient) GetStock(ctx context.Context, sku uint32) (uint64, error) {
+	response, err := s.client.GetStock(ctx, &grpcstocks.GetStockRequest{Sku: sku})
+	if err != nil {
+		return 0, err
+	}
+	return response.GetCount(), nil
 }

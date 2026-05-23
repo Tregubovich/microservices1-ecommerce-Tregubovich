@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
 )
 
 type inMemoryCartRepository struct {
@@ -40,7 +39,7 @@ func (i *inMemoryCartRepository) Delete(_ context.Context, userID int64, sku uin
 	cart, ok := i.carts[userID]
 
 	if !ok || !cart.In(sku) {
-		return xerrors.ErrItemNotInCart
+		return ErrItemNotInCart
 	}
 	cart.RemoveItem(sku)
 	return nil

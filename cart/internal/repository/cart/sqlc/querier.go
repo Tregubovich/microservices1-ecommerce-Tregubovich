@@ -10,6 +10,7 @@ import (
 
 type Querier interface {
 	Add(ctx context.Context, arg AddParams) error
+	Clear(ctx context.Context, userID int64) error
 	Delete(ctx context.Context, arg DeleteParams) error
 	ListItems(ctx context.Context, userID int64) ([]CartItem, error)
 }

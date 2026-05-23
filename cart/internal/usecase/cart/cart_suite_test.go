@@ -10,8 +10,6 @@ import (
 
 type Mocks struct {
 	cartRepository *cartMocks.MockcartRepository
-	stocksClient   *cartMocks.MockstocksClient
-	productClient  *cartMocks.MockproductClient
 	lomsClient     *cartMocks.MocklomsClient
 	transactor     *cartMocks.Mocktransactor
 }
@@ -23,15 +21,11 @@ func setup(t *testing.T) (*cartService, *Mocks) {
 	t.Cleanup(ctrl.Finish)
 
 	cartRepositoryMock := cartMocks.NewMockcartRepository(ctrl)
-	stocksRepositoryMock := cartMocks.NewMockstocksClient(ctrl)
-	productClientMock := cartMocks.NewMockproductClient(ctrl)
 	lomsClientMock := cartMocks.NewMocklomsClient(ctrl)
 	transactorMock := cartMocks.NewMocktransactor(ctrl)
 
 	mocks := &Mocks{
 		cartRepository: cartRepositoryMock,
-		stocksClient:   stocksRepositoryMock,
-		productClient:  productClientMock,
 		lomsClient:     lomsClientMock,
 		transactor:     transactorMock,
 	}
@@ -43,6 +37,6 @@ func setup(t *testing.T) (*cartService, *Mocks) {
 		}).
 		AnyTimes()
 
-	service := NewCartService(cartRepositoryMock, stocksRepositoryMock, productClientMock, lomsClientMock, transactorMock)
+	service := NewCartService(cartRepositoryMock, lomsClientMock, transactorMock)
 	return service, mocks
 }

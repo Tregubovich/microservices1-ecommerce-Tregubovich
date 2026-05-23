@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	mock "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks/mocks"
 	sqlc "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks/sqlc"
 	"github.com/stretchr/testify/require"
@@ -114,7 +113,7 @@ func TestPostgresStocksReserveInsufficient(t *testing.T) {
 
 	err := repo.Reserve(context.Background(), 1, 10)
 
-	require.ErrorIs(t, err, xerrors.ErrInsufficientStock)
+	require.ErrorIs(t, err, ErrInsufficientStock)
 }
 
 func TestPostgresStocksReserveError(t *testing.T) {

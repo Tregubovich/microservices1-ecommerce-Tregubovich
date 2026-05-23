@@ -5,7 +5,10 @@ import (
 	"errors"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+)
+
+var (
+	ErrProductNotFound = errors.New("product not found")
 )
 
 //go:generate mockgen -source=product.go -destination=mocks/product_mock.go -package=mocks
@@ -44,12 +47,7 @@ func (p *productService) CreateProduct(ctx context.Context, name string, price u
 		Name:  name,
 		Price: price,
 	}
-	err := p.transactor.WithTx(ctx, func(ctx context.Context) error {
-		if err := p.productRepository.Create(ctx, product); err != nil {
-			return err
-		}
-		return nil
-	})
+	err := p.productRepository.Create(ctx, product)
 	if err != nil {
 		return 0, err
 	}
@@ -60,7 +58,7 @@ func (p *productService) CreateProduct(ctx context.Context, name string, price u
 func (p *productService) GetProduct(ctx context.Context, sku uint32) (*entity.Product, error) {
 	product, err := p.productRepository.Get(ctx, sku)
 	if err != nil {
-		return nil, errors.Join(xerrors.ErrProductNotFound, err)
+		return nil, errors.Join(ErrProductNotFound, err)
 	}
 	return product, nil
 }

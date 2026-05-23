@@ -1,6 +1,6 @@
 package entity
 
-import xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
+import "errors"
 
 type Cart struct {
 	products map[uint32]*Item
@@ -23,7 +23,7 @@ func (c *Cart) AddItem(newItem *Item) error {
 		return nil
 	}
 	if newItem.Name != item.Name || newItem.Price != item.Price {
-		return xerrors.ErrSameSku
+		return errors.New("same sku for different item")
 	}
 	item.Amount += newItem.Amount
 	return nil

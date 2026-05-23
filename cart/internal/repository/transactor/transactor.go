@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/zap"
 )
 
 type (
@@ -16,12 +17,14 @@ type (
 )
 
 type transactorImpl struct {
-	db DB
+	logger *zap.Logger
+	db     DB
 }
 
-func NewTransactor(db *pgxpool.Pool) *transactorImpl {
+func NewTransactor(logger *zap.Logger, db *pgxpool.Pool) *transactorImpl {
 	return &transactorImpl{
-		db: db,
+		logger: logger,
+		db:     db,
 	}
 }
 func (t *transactorImpl) WithTx(
@@ -42,6 +45,7 @@ func (t *transactorImpl) WithTx(
 
 	defer func() {
 		if err != nil {
+			t.logger.Warn("rollback transaction", zap.Error(err))
 			_ = tx.Rollback(ctx)
 			return
 		}

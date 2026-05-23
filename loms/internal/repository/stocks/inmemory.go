@@ -3,8 +3,6 @@ package stocks
 import (
 	"context"
 	"sync"
-
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 )
 
 type inMemoryStocksRepository struct {
@@ -24,7 +22,7 @@ func (i *inMemoryStocksRepository) Get(_ context.Context, sku uint32) (uint64, e
 	count, ok := i.stocks[sku]
 
 	if !ok {
-		return 0, xerrors.ErrProductNotFound
+		return 0, ErrProductNotFound
 	}
 
 	return count, nil
@@ -44,10 +42,10 @@ func (i *inMemoryStocksRepository) Reserve(_ context.Context, sku uint32, count 
 
 	amount, ok := i.stocks[sku]
 	if !ok {
-		return xerrors.ErrProductNotFound
+		return ErrProductNotFound
 	}
 	if amount < uint64(count) {
-		return xerrors.ErrInsufficientStock
+		return ErrInsufficientStock
 	}
 	i.stocks[sku] -= uint64(count)
 	return nil
@@ -58,7 +56,7 @@ func (i *inMemoryStocksRepository) Release(_ context.Context, sku uint32, count 
 	defer i.mu.Unlock()
 
 	if _, ok := i.stocks[sku]; !ok {
-		return xerrors.ErrProductNotFound
+		return ErrProductNotFound
 	}
 	i.stocks[sku] += uint64(count)
 	return nil

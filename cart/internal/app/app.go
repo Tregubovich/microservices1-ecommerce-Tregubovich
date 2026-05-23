@@ -2,12 +2,11 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	grpcruntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	lomsclient "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/adapter/loms/grpc"
@@ -18,11 +17,13 @@ import (
 	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/controller/cart"
 	repository "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/cart"
 	transactor "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/repository/transactor"
-	usecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/cart"
+	cartusecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/cart"
+	itemusecase "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/item"
 	db "github.com/igoroutine-courses/microservices.ecommerce.cart/migrations"
 	cartsrv "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
@@ -54,39 +55,47 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	)
 	if err != nil {
 		logger.Fatal("Failed to create loms grpc connection", zap.Error(err))
+		return
 	}
 
-	defer func() {
-		lomsConnection.Close()
-	}()
+	defer lomsConnection.Close()
 
 	lomsClient := lomsclient.NewLOMSClient(lomsConnection)
 	productClient := productclient.NewProductClient(lomsConnection)
 	stocksClient := stocksclient.NewStocksClient(lomsConnection)
 
-	transactor := transactor.NewTransactor(dbPool)
+	transactor := transactor.NewTransactor(logger, dbPool)
 
-	service := usecase.NewCartService(repo, stocksClient, productClient, lomsClient, transactor)
-	server := cart.NewCartServer(service)
+	itemService := itemusecase.NewItemService(repo, stocksClient, productClient)
+	cartService := cartusecase.NewCartService(repo, lomsClient, transactor)
+	server := cart.NewCartServer(itemService, cartService)
 
 	api := controller.NewAPI(server)
-	go runRest(ctx, logger, cfg)
-	go runGrpc(logger, cfg, api)
+
+	group := errgroup.Group{}
+	group.Go(func() error {
+		return runRest(ctx, logger, cfg)
+	})
+	group.Go(func() error {
+		return runGrpc(logger, cfg, api)
+	})
 
 	<-ctx.Done()
-	time.Sleep(time.Second)
+	err = group.Wait()
+	if err != nil {
+		logger.Error("can't run service cart", zap.Error(err))
+	}
 }
 
-func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
+func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) error {
 	mux := grpcruntime.NewServeMux()
 	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 
-	address := "localhost:" + cfg.GRPC.Port
+	address := net.JoinHostPort(cfg.GRPC.Addr, cfg.GRPC.Port)
 
 	err := cartsrv.RegisterCartHandlerFromEndpoint(ctx, mux, address, opts)
 	if err != nil {
-		logger.Error("can not register grpc gateway", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not register grpc gateway: %w", err)
 	}
 
 	gatewayPort := ":" + cfg.GRPC.GatewayPort
@@ -94,17 +103,17 @@ func runRest(ctx context.Context, logger *zap.Logger, cfg *config.Config) {
 
 	handler := corsHandler(mux)
 	if err = http.ListenAndServe(gatewayPort, handler); err != nil {
-		logger.Error("gateway listen error", zap.Error(err))
+		return fmt.Errorf("gateway listen error: %w", err)
 	}
+	return nil
 }
 
-func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
+func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) error {
 	port := ":" + cfg.GRPC.Port
 	lis, err := net.Listen("tcp", port)
 
 	if err != nil {
-		logger.Error("can not open tcp socket", zap.Error(err))
-		os.Exit(-1)
+		return fmt.Errorf("can not open tcp socket: %w", err)
 	}
 
 	s := grpc.NewServer()
@@ -115,8 +124,9 @@ func runGrpc(logger *zap.Logger, cfg *config.Config, ctrl *controller.API) {
 	logger.Info("grpc server listening at port", zap.String("port", port))
 
 	if err = s.Serve(lis); err != nil {
-		logger.Error("grpc server listen error", zap.Error(err))
+		return fmt.Errorf("grpc server listen error: %w", err)
 	}
+	return nil
 }
 
 func corsHandler(next http.Handler) http.Handler {

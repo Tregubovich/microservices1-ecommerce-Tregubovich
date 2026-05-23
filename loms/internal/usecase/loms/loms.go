@@ -5,20 +5,25 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
-	"time"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/port"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/repository/stocks"
+)
+
+var (
+	ErrOrderNotFound     = errors.New("order not found")
+	ErrInvalidStatus     = errors.New("invalid order status for operation")
+	ErrInsufficientStock = errors.New("insufficient stock")
 )
 
 //go:generate mockgen -source=loms.go -destination=mocks/loms_mock.go -package=mocks
 type (
 	orderRepository interface {
-		Create(ctx context.Context, order *entity.Order) error
+		Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error)
 		Get(ctx context.Context, id int64) (*entity.Order, error)
 		GetForUpdate(ctx context.Context, id int64) (*entity.Order, error)
-		UpdateStatus(ctx context.Context, id int64, status entity.OrderStatus) error
+		SetStatus(ctx context.Context, id int64, status entity.OrderStatus) error
 	}
 
 	stocksRepository interface {
@@ -46,8 +51,6 @@ type lomsService struct {
 	transactor         transactor
 	outboxRepository   outboxRepository
 	notificationClient notificationClient
-
-	nextID int64
 }
 
 func NewLomsService(
@@ -67,32 +70,29 @@ func NewLomsService(
 }
 
 func (l *lomsService) Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error) {
-	l.nextID++
-	curTime := time.Now()
-	order := &entity.Order{
-		ID:        l.nextID,
-		UserID:    userID,
-		Status:    entity.StatusAwaitingPayment,
-		CreatedAt: curTime,
-		UpdatedAt: curTime,
-		Items:     items,
-	}
-
+	var order *entity.Order
 	err := l.transactor.WithTx(ctx, func(ctx context.Context) error {
 		for _, item := range items {
-			if err := l.stocksRepository.Reserve(ctx, item.Sku, item.Amount); err != nil {
+			available, err := l.stocksRepository.Get(ctx, item.Sku)
+			if err != nil {
+				return err
+			}
+			if available < uint64(item.Amount) {
+				return ErrInsufficientStock
+			}
+			if err = l.stocksRepository.Reserve(ctx, item.Sku, item.Amount); err != nil {
+				if errors.Is(err, stocks.ErrInsufficientStock) {
+					return ErrInsufficientStock
+				}
 				return err
 			}
 		}
-
-		if err := l.orderRepository.Create(ctx, order); err != nil {
-			return err
-		}
-		err := l.sendNotification(ctx, order)
+		var err error
+		order, err = l.orderRepository.Create(ctx, userID, items)
 		if err != nil {
 			return err
 		}
-		return nil
+		return l.sendNotification(ctx, order)
 	})
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (l *lomsService) sendNotification(ctx context.Context, order *entity.Order)
 func (l *lomsService) Get(ctx context.Context, id int64) (*entity.Order, error) {
 	order, err := l.orderRepository.Get(ctx, id)
 	if err != nil {
-		return nil, errors.Join(xerrors.ErrOrderNotFound, err)
+		return nil, errors.Join(ErrOrderNotFound, err)
 	}
 	return order, nil
 }
@@ -157,14 +157,14 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 	err = l.transactor.WithTx(ctx, func(ctx context.Context) error {
 		order, err = l.orderRepository.GetForUpdate(ctx, id)
 		if err != nil {
-			return errors.Join(xerrors.ErrOrderNotFound, err)
+			return ErrOrderNotFound
 		}
 
-		if order.Status != entity.StatusAwaitingPayment {
-			return xerrors.ErrInvalidStatus
+		if !l.validateStatusChange(order.Status, status) {
+			return ErrInvalidStatus
 		}
 
-		err = l.orderRepository.UpdateStatus(ctx, id, status)
+		err = l.orderRepository.SetStatus(ctx, id, status)
 		return err
 	})
 	if err != nil {
@@ -172,6 +172,16 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 	}
 
 	return order, nil
+}
+
+func (l *lomsService) validateStatusChange(oldStatus entity.OrderStatus, newStatus entity.OrderStatus) bool {
+	if oldStatus == entity.StatusAwaitingPayment && newStatus == entity.StatusPaid {
+		return true
+	}
+	if oldStatus == entity.StatusAwaitingPayment && newStatus == entity.StatusCancelled {
+		return true
+	}
+	return false
 }
 
 func (l *lomsService) NotificationHandler(ctx context.Context, data []byte) error {

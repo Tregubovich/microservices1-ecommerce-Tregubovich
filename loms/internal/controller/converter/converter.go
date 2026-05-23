@@ -3,29 +3,35 @@ package converter
 import (
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
 	"github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// func ToOrderStatus() entity.OrderStatus {
-//
-// }
+func ToOrder(order *entity.Order) *loms.GetOrderResponse {
+	response := &loms.GetOrderResponse{
+		Status:    FromOrderStatus(order.Status),
+		UserId:    order.UserID,
+		Items:     FromItems(order.Items),
+		CreatedAt: timestamppb.New(order.CreatedAt),
+		UpdatedAt: timestamppb.New(order.UpdatedAt),
+	}
+	return response
+}
 
 func FromOrderStatus(status entity.OrderStatus) loms.OrderStatus {
-	var st loms.OrderStatus
 	switch status {
 	case entity.StatusNew:
-		st = loms.OrderStatus_ORDER_STATUS_NEW
+		return loms.OrderStatus_ORDER_STATUS_NEW
 	case entity.StatusAwaitingPayment:
-		st = loms.OrderStatus_ORDER_STATUS_AWAITING_PAYMENT
+		return loms.OrderStatus_ORDER_STATUS_AWAITING_PAYMENT
 	case entity.StatusFailed:
-		st = loms.OrderStatus_ORDER_STATUS_FAILED
+		return loms.OrderStatus_ORDER_STATUS_FAILED
 	case entity.StatusPaid:
-		st = loms.OrderStatus_ORDER_STATUS_PAID
+		return loms.OrderStatus_ORDER_STATUS_PAID
 	case entity.StatusCancelled:
-		st = loms.OrderStatus_ORDER_STATUS_CANCELLED
+		return loms.OrderStatus_ORDER_STATUS_CANCELLED
 	default:
-		st = loms.OrderStatus_ORDER_STATUS_UNSPECIFIED
+		return loms.OrderStatus_ORDER_STATUS_UNSPECIFIED
 	}
-	return st
 }
 
 func ToItems(items []*loms.Item) []*entity.Item {

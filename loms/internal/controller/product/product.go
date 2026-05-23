@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/product"
 	productv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/product/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -48,7 +48,7 @@ func (p productServer) GetProduct(ctx context.Context, request *productv1.GetPro
 
 	result, err := p.productService.GetProduct(ctx, request.GetSku())
 	if err != nil {
-		if errors.Is(err, xerrors.ErrProductNotFound) {
+		if errors.Is(err, product.ErrProductNotFound) {
 			return nil, status.Errorf(codes.NotFound, "product not found")
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)

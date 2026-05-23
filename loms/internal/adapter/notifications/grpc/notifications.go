@@ -20,7 +20,7 @@ func NewNotificationsClient(connection *grpc.ClientConn) *notificationsClient {
 
 func (n *notificationsClient) SendNotification(
 	ctx context.Context,
-	userID,
+	userID int64,
 	orderID int64,
 	status port.OrderStatus,
 ) error {

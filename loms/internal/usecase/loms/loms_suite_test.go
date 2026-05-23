@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	lomsMocks "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usercase/loms/mocks"
+	lomsMocks "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/loms/mocks"
 	"go.uber.org/mock/gomock"
 )
 

@@ -11,7 +11,7 @@ type (
 		}
 
 		Clients struct {
-			CallbackAddr string `env:"CALLBACK_ADDR" envDefault:""`
+			CallbackAddr string `env:"CALLBACK_ADDR"`
 		}
 	}
 )

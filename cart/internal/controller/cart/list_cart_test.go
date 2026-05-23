@@ -34,7 +34,7 @@ func (f *fakeListCartServer) SendMsg(any) error            { return nil }
 func (f *fakeListCartServer) RecvMsg(any) error            { return nil }
 
 func TestListCartSuccess(t *testing.T) {
-	server, service := setup(t)
+	server, _, cartService := setup(t)
 
 	req := &cartv1.ListCartRequest{
 		UserId: 1,
@@ -45,7 +45,7 @@ func TestListCartSuccess(t *testing.T) {
 		{Sku: 20, Amount: 1, Price: 500},
 	}
 
-	service.EXPECT().
+	cartService.EXPECT().
 		ListCart(gomock.Any(), int64(1)).
 		Return(items, nil).
 		Times(1)
@@ -63,13 +63,13 @@ func TestListCartSuccess(t *testing.T) {
 }
 
 func TestListCartEmptyCart(t *testing.T) {
-	server, service := setup(t)
+	server, _, cartService := setup(t)
 
 	req := &cartv1.ListCartRequest{
 		UserId: 1,
 	}
 
-	service.EXPECT().
+	cartService.EXPECT().
 		ListCart(gomock.Any(), int64(1)).
 		Return([]*entity.Item{}, nil).
 		Times(1)
@@ -84,13 +84,13 @@ func TestListCartEmptyCart(t *testing.T) {
 }
 
 func TestListCartInternalError(t *testing.T) {
-	server, service := setup(t)
+	server, _, cartService := setup(t)
 
 	req := &cartv1.ListCartRequest{
 		UserId: 1,
 	}
 
-	service.EXPECT().
+	cartService.EXPECT().
 		ListCart(gomock.Any(), int64(1)).
 		Return(nil, errors.New("db error")).
 		Times(1)

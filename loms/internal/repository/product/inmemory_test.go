@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -42,7 +41,7 @@ func TestInMemoryProductRepositoryCreateDuplicate(t *testing.T) {
 
 	err := repo.Create(context.Background(), product)
 
-	require.ErrorIs(t, err, xerrors.ErrSkuAlreadyInUse)
+	require.ErrorIs(t, err, ErrSkuAlreadyInUse)
 }
 
 func TestInMemoryProductRepositoryGetSuccess(t *testing.T) {
@@ -69,5 +68,5 @@ func TestInMemoryProductRepositoryGetNotFound(t *testing.T) {
 
 	_, err := repo.Get(context.Background(), 999)
 
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 }

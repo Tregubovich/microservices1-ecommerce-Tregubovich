@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/item"
 	cartv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -14,7 +14,7 @@ import (
 )
 
 func TestAddItemSuccess(t *testing.T) {
-	server, service := setup(t)
+	server, itemService, _ := setup(t)
 
 	req := &cartv1.AddItemRequest{
 		UserId: 1,
@@ -22,7 +22,7 @@ func TestAddItemSuccess(t *testing.T) {
 		Count:  5,
 	}
 
-	service.EXPECT().
+	itemService.EXPECT().
 		AddItem(gomock.Any(), int64(1), uint32(10), uint32(5)).
 		Return(nil).
 		Times(1)
@@ -33,7 +33,7 @@ func TestAddItemSuccess(t *testing.T) {
 }
 
 func TestAddItemProductNotFound(t *testing.T) {
-	server, service := setup(t)
+	server, itemService, _ := setup(t)
 
 	req := &cartv1.AddItemRequest{
 		UserId: 1,
@@ -41,9 +41,9 @@ func TestAddItemProductNotFound(t *testing.T) {
 		Count:  5,
 	}
 
-	service.EXPECT().
+	itemService.EXPECT().
 		AddItem(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(xerrors.ErrProductNotFound).
+		Return(item.ErrProductNotFound).
 		Times(1)
 
 	resp, err := server.AddItem(context.Background(), req)
@@ -54,7 +54,7 @@ func TestAddItemProductNotFound(t *testing.T) {
 }
 
 func TestAddItemInsufficientStock(t *testing.T) {
-	server, service := setup(t)
+	server, itemService, _ := setup(t)
 
 	req := &cartv1.AddItemRequest{
 		UserId: 1,
@@ -62,9 +62,9 @@ func TestAddItemInsufficientStock(t *testing.T) {
 		Count:  5,
 	}
 
-	service.EXPECT().
+	itemService.EXPECT().
 		AddItem(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		Return(xerrors.ErrInsufficientStock).
+		Return(item.ErrInsufficientStock).
 		Times(1)
 
 	resp, err := server.AddItem(context.Background(), req)
@@ -75,7 +75,7 @@ func TestAddItemInsufficientStock(t *testing.T) {
 }
 
 func TestAddItemInternalError(t *testing.T) {
-	server, service := setup(t)
+	server, itemService, _ := setup(t)
 
 	req := &cartv1.AddItemRequest{
 		UserId: 1,
@@ -83,7 +83,7 @@ func TestAddItemInternalError(t *testing.T) {
 		Count:  5,
 	}
 
-	service.EXPECT().
+	itemService.EXPECT().
 		AddItem(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		Return(errors.New("db error")).
 		Times(1)

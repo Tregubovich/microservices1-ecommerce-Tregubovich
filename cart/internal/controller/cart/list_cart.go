@@ -20,12 +20,9 @@ func (c *cartServer) ListCart(request *cartv1.ListCartRequest, server cartv1.Car
 	if len(list) == 0 {
 		return nil
 	}
-	totalPrice := uint32(0)
-	for _, item := range list {
-		totalPrice += item.Price * item.Amount
-	}
+	totalPrice, items := converter.FromItemsToCart(list)
 	response := &cartv1.ListCartResponse{
-		Items:      converter.FromItems(list),
+		Items:      items,
 		TotalPrice: totalPrice,
 	}
 	return server.Send(response)

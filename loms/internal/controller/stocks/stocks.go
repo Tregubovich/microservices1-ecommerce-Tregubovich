@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/stocks"
 	stocksv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/stocks/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -35,7 +35,7 @@ func (s *stocksServer) GetStock(ctx context.Context, request *stocksv1.GetStockR
 	}
 	count, err := s.stocksService.GetStock(ctx, request.GetSku())
 	if err != nil {
-		if errors.Is(err, xerrors.ErrProductNotFound) {
+		if errors.Is(err, stocks.ErrProductNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err)

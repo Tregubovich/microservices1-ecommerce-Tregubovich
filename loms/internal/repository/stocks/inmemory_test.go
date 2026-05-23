@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/errors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,7 +23,7 @@ func TestInMemoryStocksGetNotFound(t *testing.T) {
 
 	_, err := repo.Get(context.Background(), 999)
 
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 }
 
 func TestInMemoryStocksReserveSuccess(t *testing.T) {
@@ -44,7 +43,7 @@ func TestInMemoryStocksReserveNotFound(t *testing.T) {
 
 	err := repo.Reserve(context.Background(), 1, 10)
 
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 }
 
 func TestInMemoryStocksReserveInsufficient(t *testing.T) {
@@ -54,7 +53,7 @@ func TestInMemoryStocksReserveInsufficient(t *testing.T) {
 
 	err := repo.Reserve(context.Background(), 1, 50)
 
-	require.ErrorIs(t, err, xerrors.ErrInsufficientStock)
+	require.ErrorIs(t, err, ErrInsufficientStock)
 }
 
 func TestInMemoryStocksReleaseSuccess(t *testing.T) {
@@ -74,5 +73,5 @@ func TestInMemoryStocksReleaseNotFound(t *testing.T) {
 
 	err := repo.Release(context.Background(), 1, 5)
 
-	require.ErrorIs(t, err, xerrors.ErrProductNotFound)
+	require.ErrorIs(t, err, ErrProductNotFound)
 }

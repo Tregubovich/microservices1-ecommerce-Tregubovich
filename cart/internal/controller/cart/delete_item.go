@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	xerrors "github.com/igoroutine-courses/microservices.ecommerce.cart/internal/errors"
+	"github.com/igoroutine-courses/microservices.ecommerce.cart/internal/usecase/item"
 	cartv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/cart/api/cart/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -15,16 +15,12 @@ func (c *cartServer) DeleteItem(ctx context.Context, request *cartv1.DeleteItemR
 	if err := request.ValidateAll(); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
 	}
-
-	err := c.cartService.DeleteItem(ctx, request.GetUserId(), request.GetSku())
+	err := c.itemService.DeleteItem(ctx, request.GetUserId(), request.GetSku())
 	if err != nil {
-		if errors.Is(err, xerrors.ErrProductNotFound) {
+		if errors.Is(err, item.ErrProductNotFound) {
 			return nil, status.Error(codes.NotFound, err.Error())
 		}
-		if errors.Is(err, xerrors.ErrItemNotInCart) {
-			return nil, status.Error(codes.NotFound, err.Error())
-		}
-		if errors.Is(err, xerrors.ErrInsufficientStock) {
+		if errors.Is(err, item.ErrInsufficientStock) {
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Errorf(codes.Internal, "internal error: %v", err.Error())

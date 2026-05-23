@@ -37,22 +37,24 @@ func (p *postgresCartRepository) getQueries(ctx context.Context) sqlc.Querier {
 }
 
 func (p *postgresCartRepository) Add(ctx context.Context, userID int64, item *entity.Item) error {
-	err := p.getQueries(ctx).Add(ctx, sqlc.AddParams{
+	return p.getQueries(ctx).Add(ctx, sqlc.AddParams{
 		UserID: userID,
 		Sku:    int32(item.Sku),
 		Amount: int32(item.Amount),
 		Name:   item.Name,
 		Price:  int32(item.Price),
 	})
-	return err
 }
 
 func (p *postgresCartRepository) Delete(ctx context.Context, userID int64, sku uint32) error {
-	err := p.getQueries(ctx).Delete(ctx, sqlc.DeleteParams{
+	return p.getQueries(ctx).Delete(ctx, sqlc.DeleteParams{
 		UserID: userID,
 		Sku:    int32(sku),
 	})
-	return err
+}
+
+func (p *postgresCartRepository) Clear(ctx context.Context, userID int64) error {
+	return p.getQueries(ctx).Clear(ctx, userID)
 }
 
 func (p *postgresCartRepository) ListItems(ctx context.Context, userID int64) ([]*entity.Item, error) {

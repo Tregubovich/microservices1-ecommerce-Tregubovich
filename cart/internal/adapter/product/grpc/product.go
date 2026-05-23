@@ -17,6 +17,12 @@ func NewProductClient(connection *grpc.ClientConn) *productClient {
 	}
 }
 
-func (p *productClient) GetProduct(ctx context.Context, request *grpcproduct.GetProductRequest) (*grpcproduct.GetProductResponse, error) {
-	return p.client.GetProduct(ctx, request)
+func (p *productClient) GetProduct(ctx context.Context, sku uint32) (string, uint32, error) {
+	response, err := p.client.GetProduct(ctx, &grpcproduct.GetProductRequest{
+		Sku: sku,
+	})
+	if err != nil {
+		return "", 0, err
+	}
+	return response.GetName(), response.GetPrice(), nil
 }
