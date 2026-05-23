@@ -4,7 +4,7 @@ on:
   pull_request
 
 env:
-  GO_VERSION: "1.25.0"
+  GO_VERSION: "1.26.2"
   ACTIONS_STEP_DEBUG: true
 
 jobs:
@@ -14,7 +14,7 @@ jobs:
     permissions: write-all
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Ensure branch is up-to-date with main
@@ -62,19 +62,15 @@ jobs:
             exit 1
           fi
       - name: Setup go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
-          cache: true
-          cache-dependency-path: |
-            cart/go.sum
-            loms/go.sum
-            pkg/go.sum
+          cache: false
       - name: Setup task
         run: go install github.com/go-task/task/v3/cmd/task@latest
       - name: Generate code
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COURSE_CI_TOKEN: ${{ secrets.THE_NATURE_OF_MICROSERVICES_C5 }}
         run: |
           BRANCH="${GITHUB_HEAD_REF:-$(git rev-parse --abbrev-ref HEAD)}"
           task force-update hw="$BRANCH"
@@ -174,3 +170,4 @@ jobs:
             -f docker-compose.ci.yml \
             -f docker-compose.test.yml \
             down -v --remove-orphans || true
+          docker builder prune --filter "until=24h" -af || true
