@@ -71,23 +71,60 @@ func TestNotificationServiceSendError(t *testing.T) {
 	require.ErrorIs(t, err, expectedErr)
 }
 
-func TestNotificationServiceSendCancelledStatus(t *testing.T) {
-	service, sender := setupService(t)
+func TestNotificationServiceSendStatuses(t *testing.T) {
+	tests := []struct {
+		name           string
+		entityStatus   entity.OrderStatus
+		expectedStatus port.OrderStatus
+	}{
+		{
+			name:           "new",
+			entityStatus:   entity.StatusNew,
+			expectedStatus: port.StatusNew,
+		},
+		{
+			name:           "awaiting payment",
+			entityStatus:   entity.StatusAwaitingPayment,
+			expectedStatus: port.StatusAwaitingPayment,
+		},
+		{
+			name:           "failed",
+			entityStatus:   entity.StatusFailed,
+			expectedStatus: port.StatusFailed,
+		},
+		{
+			name:           "paid",
+			entityStatus:   entity.StatusPaid,
+			expectedStatus: port.StatusPaid,
+		},
+		{
+			name:           "cancelled",
+			entityStatus:   entity.StatusCancelled,
+			expectedStatus: port.StatusCancelled,
+		},
+	}
 
-	sender.EXPECT().
-		Send(gomock.Any(), &port.CallbackPayload{
-			UserID:  1,
-			OrderID: 2,
-			Status:  port.StatusCancelled,
-		}).
-		Return(nil)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			service, sender := setupService(t)
 
-	err := service.Send(
-		context.Background(),
-		1,
-		2,
-		entity.StatusCancelled,
-	)
+			sender.EXPECT().
+				Send(gomock.Any(), &port.CallbackPayload{
+					UserID:  1,
+					OrderID: 2,
+					Status:  tt.expectedStatus,
+				}).
+				Return(nil).
+				Times(1)
 
-	require.NoError(t, err)
+			err := service.Send(
+				context.Background(),
+				1,
+				2,
+				tt.entityStatus,
+			)
+
+			require.NoError(t, err)
+		})
+	}
 }

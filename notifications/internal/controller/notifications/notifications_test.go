@@ -61,3 +61,59 @@ func TestSendNotificationServiceError(t *testing.T) {
 	require.Error(t, err)
 	require.Nil(t, resp)
 }
+
+func TestSendNotificationStatuses(t *testing.T) {
+	tests := []struct {
+		name          string
+		requestStatus notifications.OrderStatus
+		entityStatus  entity.OrderStatus
+	}{
+		{
+			name:          "new",
+			requestStatus: notifications.OrderStatus_ORDER_STATUS_NEW,
+			entityStatus:  entity.StatusNew,
+		},
+		{
+			name:          "awaiting payment",
+			requestStatus: notifications.OrderStatus_ORDER_STATUS_AWAITING_PAYMENT,
+			entityStatus:  entity.StatusAwaitingPayment,
+		},
+		{
+			name:          "failed",
+			requestStatus: notifications.OrderStatus_ORDER_STATUS_FAILED,
+			entityStatus:  entity.StatusFailed,
+		},
+		{
+			name:          "paid",
+			requestStatus: notifications.OrderStatus_ORDER_STATUS_PAID,
+			entityStatus:  entity.StatusPaid,
+		},
+		{
+			name:          "cancelled",
+			requestStatus: notifications.OrderStatus_ORDER_STATUS_CANCELLED,
+			entityStatus:  entity.StatusCancelled,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, service := setupServer(t)
+
+			req := &notifications.SendNotificationRequest{
+				UserId:  10,
+				OrderId: 20,
+				Status:  tt.requestStatus,
+			}
+
+			service.EXPECT().
+				Send(gomock.Any(), int64(10), int64(20), tt.entityStatus).
+				Return(nil).
+				Times(1)
+
+			resp, err := server.SendNotification(context.Background(), req)
+
+			require.NoError(t, err)
+			require.Equal(t, &emptypb.Empty{}, resp)
+		})
+	}
+}
