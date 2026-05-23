@@ -10,6 +10,8 @@ import (
 	"go.uber.org/zap"
 )
 
+//go:generate mockgen -source=transactor.go -destination=mocks/transactor_mocks.go -package=mocks
+//go:generate mockgen -destination=mocks/tx_mock.go -package=mocks github.com/jackc/pgx/v5 Tx
 type (
 	DB interface {
 		Begin(ctx context.Context) (pgx.Tx, error)

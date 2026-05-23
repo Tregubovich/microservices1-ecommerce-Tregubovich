@@ -62,7 +62,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	stocksRepo := stocksrepository.NewPostgresStocksRepository(dbPool)
 	outboxRepo := outboxrepository.NewPostgresOutboxRepository(dbPool)
 
-	transactor := transactor.NewTransactor(dbPool)
+	transactor := transactor.NewTransactor(logger, dbPool)
 
 	notificationsConnection, err := grpc.NewClient(
 		cfg.Clients.NotificationsGrpcAddr,

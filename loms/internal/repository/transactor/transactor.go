@@ -7,8 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/zap"
 )
 
+//go:generate mockgen -source=transactor.go -destination=mocks/transactor_mocks.go -package=mocks
+//go:generate mockgen -destination=mocks/tx_mock.go -package=mocks github.com/jackc/pgx/v5 Tx
 type (
 	DB interface {
 		Begin(ctx context.Context) (pgx.Tx, error)
@@ -16,12 +19,14 @@ type (
 )
 
 type transactorImpl struct {
-	db DB
+	logger *zap.Logger
+	db     DB
 }
 
-func NewTransactor(db *pgxpool.Pool) *transactorImpl {
+func NewTransactor(logger *zap.Logger, db *pgxpool.Pool) *transactorImpl {
 	return &transactorImpl{
-		db: db,
+		logger: logger,
+		db:     db,
 	}
 }
 func (t *transactorImpl) WithTx(
@@ -42,6 +47,7 @@ func (t *transactorImpl) WithTx(
 
 	defer func() {
 		if err != nil {
+			t.logger.Warn("rollback transaction", zap.Error(err))
 			_ = tx.Rollback(ctx)
 			return
 		}
