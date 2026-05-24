@@ -44,7 +44,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	group := errgroup.Group{}
 	group.Go(func() error {
-		if err := kafkaconsumer.RunConsumer(ctx, logger, cfg, consumer, notifier); err != nil {
+		if err = kafkaconsumer.RunConsumer(ctx, logger, cfg, consumer, notifier); err != nil {
 			return fmt.Errorf("kafka consumer stopped: %w", err)
 		}
 		return nil
