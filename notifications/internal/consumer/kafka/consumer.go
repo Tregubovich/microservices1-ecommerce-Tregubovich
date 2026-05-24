@@ -3,8 +3,6 @@ package kafka
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"strings"
 	"time"
 
 	ckafka "github.com/confluentinc/confluent-kafka-go/v2/kafka"
@@ -13,29 +11,24 @@ import (
 	"go.uber.org/zap"
 )
 
-type notifier interface {
-	Send(ctx context.Context, userID int64, orderID int64, status string) error
-}
-
-func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, notifier notifier) error {
-	brokers := cfg.KafkaBrokerAddrs()
-	if len(brokers) == 0 {
-		return errors.New("empty kafka brokers")
+//go:generate mockgen -source=consumer.go -destination=mocks/notitfier_mock.go -package=mocks
+type (
+	notifier interface {
+		Send(ctx context.Context, userID int64, orderID int64, status string) error
 	}
 
-	consumer, err := ckafka.NewConsumer(&ckafka.ConfigMap{
-		"bootstrap.servers":        joinBrokers(brokers),
-		"group.id":                 cfg.Kafka.ConsumerGroup,
-		"auto.offset.reset":        "earliest",
-		"enable.auto.commit":       false,
-		"enable.auto.offset.store": false,
-		"session.timeout.ms":       cfg.Kafka.SessionTimeout,
-	})
-
-	if err != nil {
-		return err
+	consumer interface {
+		Poll(timeoutMs int) ckafka.Event
+		SubscribeTopics(topics []string, rebalanceCb ckafka.RebalanceCb) error
+		CommitMessage(msg *ckafka.Message) ([]ckafka.TopicPartition, error)
+		SeekPartitions(partitions []ckafka.TopicPartition) ([]ckafka.TopicPartition, error)
+		Assign(partitions []ckafka.TopicPartition) error
+		Unassign() error
+		Close() error
 	}
+)
 
+func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, consumer consumer, notifier notifier) error {
 	defer func() {
 		if err := consumer.Close(); err != nil {
 			logger.Error("close kafka consumer", zap.Error(err))
@@ -127,14 +120,4 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, no
 		default:
 		}
 	}
-}
-
-func joinBrokers(brokers []string) string {
-	switch len(brokers) {
-	case 0:
-		return ""
-	case 1:
-		return brokers[0]
-	}
-	return strings.Join(brokers, ",")
 }
