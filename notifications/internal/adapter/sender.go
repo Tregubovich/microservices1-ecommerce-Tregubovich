@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	TIMEOUT = 200 * time.Millisecond
+	TIMEOUT = 5 * time.Millisecond
 )
 
 type Sender struct {
@@ -50,7 +50,7 @@ func (s *Sender) Send(ctx context.Context, payload *port.CallbackPayload) error 
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("invalid status code: %d", resp.StatusCode)
 	}
 	return nil
