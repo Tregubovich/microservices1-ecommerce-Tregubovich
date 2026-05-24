@@ -3,15 +3,15 @@ package notifications
 import (
 	"context"
 
-	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/converter"
-	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/entity"
 	notifications "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/notifications/api/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 //go:generate mockgen -source=notifications.go -destination=mocks/notification_mock.go -package=mocks
 type notificationsService interface {
-	Send(ctx context.Context, userID int64, orderID int64, status entity.OrderStatus) error
+	Send(ctx context.Context, userID int64, orderID int64, status string) error
 }
 
 type notificationsServer struct {
@@ -25,9 +25,13 @@ func NewNotificationsServer(service notificationsService) *notificationsServer {
 }
 
 func (n *notificationsServer) SendNotification(ctx context.Context, request *notifications.SendNotificationRequest) (*emptypb.Empty, error) {
-	err := n.service.Send(ctx, request.GetUserId(), request.GetOrderId(), converter.ToOrderStatus(request.GetStatus()))
+	if err := request.ValidateAll(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
+	}
+
+	err := n.service.Send(ctx, request.GetUserId(), request.GetOrderId(), request.GetStatus().String())
 	if err != nil {
-		return nil, err
+		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
 	}
 
 	return &emptypb.Empty{}, nil

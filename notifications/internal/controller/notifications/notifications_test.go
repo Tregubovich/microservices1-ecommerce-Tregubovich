@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	mock "github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/controller/notifications/mocks"
-	"github.com/igoroutine-courses/microservices.ecommerce.notifications/internal/entity"
 	notifications "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/notifications/api/v1"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -34,7 +33,7 @@ func TestSendNotificationSuccess(t *testing.T) {
 	}
 
 	service.EXPECT().
-		Send(gomock.Any(), int64(10), int64(20), entity.StatusPaid).
+		Send(gomock.Any(), int64(10), int64(20), "paid").
 		Return(nil)
 
 	resp, err := server.SendNotification(context.Background(), req)
@@ -63,40 +62,34 @@ func TestSendNotificationServiceError(t *testing.T) {
 }
 
 func TestSendNotificationStatuses(t *testing.T) {
-	tests := []struct {
-		name          string
+	statuses := []struct {
+		status        string
 		requestStatus notifications.OrderStatus
-		entityStatus  entity.OrderStatus
 	}{
 		{
-			name:          "new",
+			status:        "new",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_NEW,
-			entityStatus:  entity.StatusNew,
 		},
 		{
-			name:          "awaiting payment",
+			status:        "awaiting payment",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_AWAITING_PAYMENT,
-			entityStatus:  entity.StatusAwaitingPayment,
 		},
 		{
-			name:          "failed",
+			status:        "failed",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_FAILED,
-			entityStatus:  entity.StatusFailed,
 		},
 		{
-			name:          "paid",
+			status:        "paid",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_PAID,
-			entityStatus:  entity.StatusPaid,
 		},
 		{
-			name:          "cancelled",
+			status:        "cancelled",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_CANCELLED,
-			entityStatus:  entity.StatusCancelled,
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
+	for _, tt := range statuses {
+		t.Run(tt.status, func(t *testing.T) {
 			server, service := setupServer(t)
 
 			req := &notifications.SendNotificationRequest{
@@ -106,7 +99,7 @@ func TestSendNotificationStatuses(t *testing.T) {
 			}
 
 			service.EXPECT().
-				Send(gomock.Any(), int64(10), int64(20), tt.entityStatus).
+				Send(gomock.Any(), int64(10), int64(20), tt.status).
 				Return(nil).
 				Times(1)
 

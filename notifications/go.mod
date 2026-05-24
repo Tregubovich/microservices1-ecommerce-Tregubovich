@@ -4,6 +4,7 @@ go 1.26.2
 
 require (
 	github.com/caarlos0/env/v10 v10.0.0
+	github.com/confluentinc/confluent-kafka-go/v2 v2.14.1
 	github.com/igoroutine-courses/microservices.ecommerce.pkg v0.0.0-00010101000000-000000000000
 	github.com/stretchr/testify v1.11.1
 	go.uber.org/mock v0.6.0
