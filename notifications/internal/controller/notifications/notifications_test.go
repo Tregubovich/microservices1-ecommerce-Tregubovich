@@ -33,7 +33,7 @@ func TestSendNotificationSuccess(t *testing.T) {
 	}
 
 	service.EXPECT().
-		Send(gomock.Any(), int64(10), int64(20), "paid").
+		Send(gomock.Any(), int64(10), int64(20), "ORDER_STATUS_PAID").
 		Return(nil)
 
 	resp, err := server.SendNotification(context.Background(), req)
@@ -63,27 +63,33 @@ func TestSendNotificationServiceError(t *testing.T) {
 
 func TestSendNotificationStatuses(t *testing.T) {
 	statuses := []struct {
+		name          string
 		status        string
 		requestStatus notifications.OrderStatus
 	}{
 		{
-			status:        "new",
+			name:          "new",
+			status:        "ORDER_STATUS_NEW",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_NEW,
 		},
 		{
-			status:        "awaiting payment",
+			name:          "awaiting_payment",
+			status:        "ORDER_STATUS_AWAITING_PAYMENT",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_AWAITING_PAYMENT,
 		},
 		{
-			status:        "failed",
+			name:          "failed",
+			status:        "ORDER_STATUS_FAILED",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_FAILED,
 		},
 		{
-			status:        "paid",
+			name:          "paid",
+			status:        "ORDER_STATUS_PAID",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_PAID,
 		},
 		{
-			status:        "cancelled",
+			name:          "cancelled",
+			status:        "ORDER_STATUS_CANCELLED",
 			requestStatus: notifications.OrderStatus_ORDER_STATUS_CANCELLED,
 		},
 	}

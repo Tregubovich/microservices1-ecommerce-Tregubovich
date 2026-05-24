@@ -28,7 +28,7 @@ func TestSenderSend(t *testing.T) {
 	err := sender.Send(context.Background(), &port.CallbackPayload{
 		UserID:  1,
 		OrderID: 2,
-		Status:  port.StatusPaid,
+		Status:  "paid",
 	})
 
 	require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestSenderSendEmptyAddress(t *testing.T) {
 	err := sender.Send(context.Background(), &port.CallbackPayload{
 		UserID:  1,
 		OrderID: 2,
-		Status:  port.StatusPaid,
+		Status:  "paid",
 	})
 
 	require.NoError(t, err)
@@ -64,7 +64,7 @@ func TestSenderSendInvalidStatusCode(t *testing.T) {
 	err := sender.Send(context.Background(), &port.CallbackPayload{
 		UserID:  1,
 		OrderID: 2,
-		Status:  port.StatusPaid,
+		Status:  "paid",
 	})
 
 	require.Error(t, err)
@@ -80,7 +80,7 @@ func TestSenderSendInvalidURL(t *testing.T) {
 	err := sender.Send(context.Background(), &port.CallbackPayload{
 		UserID:  1,
 		OrderID: 2,
-		Status:  port.StatusPaid,
+		Status:  "paid",
 	})
 
 	require.Error(t, err)
@@ -103,7 +103,7 @@ func TestSenderSendCanceledContext(t *testing.T) {
 	err := sender.Send(ctx, &port.CallbackPayload{
 		UserID:  1,
 		OrderID: 2,
-		Status:  port.StatusPaid,
+		Status:  "paid",
 	})
 
 	require.Error(t, err)
