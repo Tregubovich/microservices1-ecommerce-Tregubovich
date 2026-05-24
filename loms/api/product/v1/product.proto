@@ -27,19 +27,38 @@ service ProductService {
 }
 
 message CreateProductRequest {
-  string name = 1 [json_name = "name"];
-  uint32 price = 2 [json_name = "price"];
+  string name = 1 [
+    (validate.rules).string = {min_len: 1, max_len: 256},
+    json_name = "name"
+  ];
+  uint32 price = 2 [
+    (validate.rules).uint32 = {gt: 0},
+    json_name = "price"
+  ];
 }
 
 message CreateProductResponse {
-  uint32 sku = 2 [json_name = "sku"];
+  uint32 sku = 2 [
+    (validate.rules).uint32 = {gt: 0},
+    json_name = "sku"
+  ];
 }
 
 message GetProductRequest {
-  uint32 sku = 2 [json_name = "sku"];
+  uint32 sku = 2 [
+    (validate.rules).uint32 = {gt: 0},
+    json_name = "sku"
+  ];
 }
 
 message GetProductResponse {
-  string name = 1 [json_name = "name"];
-  uint32 price = 2 [json_name = "price"];
+  string name = 1 [
+    (validate.rules).string = {min_len: 1, max_len: 256},
+    json_name = "name"
+  ];
+
+  uint32 price = 2 [
+    (validate.rules).uint32 = {gt: 0},
+    json_name = "price"
+  ];
 }

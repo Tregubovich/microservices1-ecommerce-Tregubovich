@@ -1,8 +1,25 @@
 package loms
 
+import (
+	"context"
+	"errors"
+
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/converter"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
+	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/usecase/loms"
+	lomsv1 "github.com/igoroutine-courses/microservices.ecommerce.pkg/generated/loms/api/loms/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+)
+
+//go:generate mockgen -source=loms.go -destination=mocks/loms_mock.go -package=mocks
 type (
 	lomsService interface {
-		// TODO
+		Create(ctx context.Context, userID int64, items []*entity.Item) (*entity.Order, error)
+		Get(ctx context.Context, id int64) (*entity.Order, error)
+		Pay(ctx context.Context, id int64) (*entity.Order, error)
+		Cancel(ctx context.Context, id int64) (*entity.Order, error)
 	}
 )
 
@@ -14,4 +31,69 @@ func NewLomsServer(lomsService lomsService) *lomsServer {
 	return &lomsServer{
 		lomsService: lomsService,
 	}
+}
+
+func (l *lomsServer) CreateOrder(ctx context.Context, request *lomsv1.CreateOrderRequest) (*lomsv1.CreateOrderResponse, error) {
+	if err := request.ValidateAll(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
+	}
+	order, err := l.lomsService.Create(ctx, request.GetUserId(), converter.ToItems(request.GetItems()))
+	if err != nil {
+		if errors.Is(err, loms.ErrOrderNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
+		if errors.Is(err, loms.ErrInsufficientStock) {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
+	}
+
+	return &lomsv1.CreateOrderResponse{OrderId: order.ID}, nil
+}
+
+func (l *lomsServer) GetOrder(ctx context.Context, request *lomsv1.GetOrderRequest) (*lomsv1.GetOrderResponse, error) {
+	if err := request.ValidateAll(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
+	}
+	order, err := l.lomsService.Get(ctx, request.GetOrderId())
+	if err != nil {
+		if errors.Is(err, loms.ErrOrderNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
+		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
+	}
+	response := converter.ToOrder(order)
+	return response, nil
+}
+
+func (l *lomsServer) PayOrder(ctx context.Context, request *lomsv1.PayOrderRequest) (*emptypb.Empty, error) {
+	if err := request.ValidateAll(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
+	}
+	if _, err := l.lomsService.Pay(ctx, request.GetOrderId()); err != nil {
+		if errors.Is(err, loms.ErrOrderNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
+		if errors.Is(err, loms.ErrInvalidStatus) {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (l *lomsServer) CancelOrder(ctx context.Context, request *lomsv1.CancelOrderRequest) (*emptypb.Empty, error) {
+	if err := request.ValidateAll(); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "validation: %v", err)
+	}
+	if _, err := l.lomsService.Cancel(ctx, request.GetOrderId()); err != nil {
+		if errors.Is(err, loms.ErrOrderNotFound) {
+			return nil, status.Error(codes.NotFound, err.Error())
+		}
+		if errors.Is(err, loms.ErrInvalidStatus) {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+		return nil, status.Errorf(codes.Internal, "internal error: %v", err)
+	}
+	return &emptypb.Empty{}, nil
 }
