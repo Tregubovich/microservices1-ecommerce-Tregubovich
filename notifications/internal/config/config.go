@@ -17,9 +17,11 @@ type (
 		}
 
 		Kafka struct {
-			Brokers       string `env:"KAFKA_BROKERS" envDefault:"localhost:9092"`
-			Topic         string `env:"KAFKA_NOTIFICATIONS_TOPIC" envDefault:"order_status_notifications"`
-			ConsumerGroup string `env:"KAFKA_CONSUMER_GROUP" envDefault:"notifications"`
+			Brokers        string `env:"KAFKA_BROKERS" envDefault:"localhost:9092"`
+			Topic          string `env:"KAFKA_NOTIFICATIONS_TOPIC" envDefault:"order_status_notifications"`
+			ConsumerGroup  string `env:"KAFKA_CONSUMER_GROUP" envDefault:"notifications"`
+			SessionTimeout int    `env:"KAFKA_SESSION_TIMEOUT" envDefault:"10000"`
+			PollTimeout    int    `env:"KAFKA_SESSION_TIMEOUT" envDefault:"1000"`
 		}
 	}
 )

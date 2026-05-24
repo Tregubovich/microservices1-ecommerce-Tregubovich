@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	ckafka "github.com/confluentinc/confluent-kafka-go/v2/kafka"
@@ -28,7 +29,7 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, no
 		"auto.offset.reset":        "earliest",
 		"enable.auto.commit":       false,
 		"enable.auto.offset.store": false,
-		"session.timeout.ms":       10000,
+		"session.timeout.ms":       cfg.Kafka.SessionTimeout,
 	})
 
 	if err != nil {
@@ -53,8 +54,7 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, no
 		default:
 		}
 
-		// TODO: inbox + batch
-		ev := consumer.Poll(1000)
+		ev := consumer.Poll(cfg.Kafka.PollTimeout)
 		if ev == nil {
 			continue
 		}
@@ -68,7 +68,6 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, no
 					zap.ByteString("raw", e.Value),
 				)
 
-				// TODO: DLQ
 				continue
 			}
 
@@ -79,17 +78,17 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, no
 					zap.Int64("order_id", payload.OrderID),
 					zap.String("status", payload.Status),
 				)
+				_, _ = consumer.SeekPartitions([]ckafka.TopicPartition{e.TopicPartition})
+				time.Sleep(1 * time.Second)
 				continue
 			}
 
-			_, err := consumer.CommitMessage(e)
-			if err != nil {
+			if _, err := consumer.CommitMessage(e); err != nil {
 				logger.Error("kafka commit",
 					zap.Error(err),
 					zap.Int32("partition", e.TopicPartition.Partition),
 					zap.Int64("offset", int64(e.TopicPartition.Offset)),
 				)
-
 				time.Sleep(1 * time.Second)
 				continue
 			}
@@ -137,10 +136,5 @@ func joinBrokers(brokers []string) string {
 	case 1:
 		return brokers[0]
 	}
-
-	out := brokers[0]
-	for i := 1; i < len(brokers); i++ {
-		out += "," + brokers[i]
-	}
-	return out
+	return strings.Join(brokers, ",")
 }
