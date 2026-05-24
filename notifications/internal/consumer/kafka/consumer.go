@@ -11,6 +11,8 @@ import (
 	"go.uber.org/zap"
 )
 
+const SLEEP = 5 * time.Second
+
 //go:generate mockgen -source=consumer.go -destination=mocks/notitfier_mock.go -package=mocks
 type (
 	notifier interface {
@@ -72,7 +74,7 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, co
 					zap.String("status", payload.Status),
 				)
 				_, _ = consumer.SeekPartitions([]ckafka.TopicPartition{e.TopicPartition})
-				time.Sleep(1 * time.Second)
+				time.Sleep(SLEEP)
 				continue
 			}
 
@@ -82,7 +84,7 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, co
 					zap.Int32("partition", e.TopicPartition.Partition),
 					zap.Int64("offset", int64(e.TopicPartition.Offset)),
 				)
-				time.Sleep(1 * time.Second)
+				time.Sleep(SLEEP)
 				continue
 			}
 
@@ -98,7 +100,7 @@ func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, co
 				zap.Error(e),
 			)
 
-			time.Sleep(1 * time.Second)
+			time.Sleep(SLEEP)
 
 		case ckafka.AssignedPartitions:
 			logger.Info("kafka partitions assigned",
