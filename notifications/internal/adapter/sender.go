@@ -26,7 +26,6 @@ func NewSender(cfg *config.Config) *Sender {
 }
 
 func (s *Sender) Send(ctx context.Context, payload *port.CallbackPayload) error {
-	fmt.Println("sender.Send")
 	callbackAddr := strings.TrimSpace(s.cfg.Clients.CallbackAddr)
 	if callbackAddr == "" {
 		return nil
@@ -45,6 +44,8 @@ func (s *Sender) Send(ctx context.Context, payload *port.CallbackPayload) error 
 	if err != nil {
 		return err
 	}
+
+	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.Do(req)
 	if err != nil {
 		return err

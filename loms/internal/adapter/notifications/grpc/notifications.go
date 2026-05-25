@@ -18,16 +18,11 @@ func NewNotificationsClient(connection *grpc.ClientConn) *notificationsClient {
 	}
 }
 
-func (n *notificationsClient) SendNotification(
-	ctx context.Context,
-	userID int64,
-	orderID int64,
-	status port.OrderStatus,
-) error {
+func (n *notificationsClient) SendNotification(ctx context.Context, notification port.Notification) error {
 	_, err := n.client.SendNotification(ctx, &notifications.SendNotificationRequest{
-		UserId:  userID,
-		OrderId: orderID,
-		Status:  FromOrderStatus(status),
+		UserId:  notification.UserID,
+		OrderId: notification.OrderID,
+		Status:  FromOrderStatus(notification.Status),
 	})
 
 	return err

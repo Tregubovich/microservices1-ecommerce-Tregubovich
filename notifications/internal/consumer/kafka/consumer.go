@@ -31,6 +31,10 @@ type (
 )
 
 func RunConsumer(ctx context.Context, logger *zap.Logger, cfg *config.Config, consumer consumer, notifier notifier) error {
+	logger.Info("kafka config",
+		zap.String("brokers", cfg.Kafka.Brokers),
+	)
+
 	defer func() {
 		if err := consumer.Close(); err != nil {
 			logger.Error("close kafka consumer", zap.Error(err))

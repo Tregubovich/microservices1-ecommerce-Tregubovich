@@ -28,20 +28,14 @@ func (p *Publisher) Close() error {
 	return p.writer.Close()
 }
 
-func (p *Publisher) SendNotification(ctx context.Context, userID int64, orderID int64, status port.OrderStatus) error {
-	body := port.Notification{
-		OrderID: orderID,
-		UserID:  userID,
-		Status:  status,
-	}
-
-	raw, err := json.Marshal(body)
+func (p *Publisher) SendNotification(ctx context.Context, notification port.Notification) error {
+	raw, err := json.Marshal(notification)
 	if err != nil {
 		return err
 	}
 
 	return p.writer.WriteMessages(ctx, kafka.Message{
-		Key:   []byte(strconv.FormatInt(orderID, 10)),
+		Key:   []byte(strconv.FormatInt(notification.OrderID, 10)),
 		Value: raw,
 	})
 }

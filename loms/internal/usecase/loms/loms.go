@@ -42,7 +42,7 @@ type (
 	}
 
 	notificationClient interface {
-		SendNotification(ctx context.Context, userID, orderID int64, status port.OrderStatus) error
+		SendNotification(ctx context.Context, notification port.Notification) error
 	}
 )
 type lomsService struct {
@@ -192,8 +192,6 @@ func (l *lomsService) NotificationHandler(ctx context.Context, data []byte) erro
 
 	return l.notificationClient.SendNotification(
 		ctx,
-		notification.UserID,
-		notification.OrderID,
-		notification.Status,
+		notification,
 	)
 }
