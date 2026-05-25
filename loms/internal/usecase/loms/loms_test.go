@@ -472,7 +472,11 @@ func TestNotificationHandlerOk(t *testing.T) {
 	require.NoError(t, err)
 
 	mocks.notificationClient.EXPECT().
-		SendNotification(gomock.Any(), int64(200), int64(100), port.OrderStatusAwaitingPayment).
+		SendNotification(gomock.Any(), port.Notification{
+			OrderID: int64(100),
+			UserID:  int64(200),
+			Status:  port.OrderStatusAwaitingPayment,
+		}).
 		Return(nil).
 		Times(1)
 
@@ -502,7 +506,11 @@ func TestNotificationHandlerClientError(t *testing.T) {
 	expectedErr := errors.New("grpc error")
 
 	mocks.notificationClient.EXPECT().
-		SendNotification(gomock.Any(), int64(200), int64(100), port.OrderStatusPaid).
+		SendNotification(gomock.Any(), port.Notification{
+			OrderID: int64(100),
+			UserID:  int64(200),
+			Status:  port.OrderStatusPaid,
+		}).
 		Return(expectedErr).
 		Times(1)
 
