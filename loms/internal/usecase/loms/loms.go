@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/entity"
@@ -101,21 +102,6 @@ func (l *lomsService) Create(ctx context.Context, userID int64, items []*entity.
 	return order, nil
 }
 
-func (l *lomsService) sendNotification(ctx context.Context, order *entity.Order) error {
-	key := strconv.FormatInt(order.ID, 10) + "_" + string(order.Status)
-	body := &port.Notification{
-		OrderID: order.ID,
-		UserID:  order.UserID,
-		Status:  port.FromOrderStatus(order.Status),
-	}
-
-	jsonBody, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	return l.outboxRepository.SendMessage(ctx, key, entity.KindNotification, jsonBody)
-}
-
 func (l *lomsService) Get(ctx context.Context, id int64) (*entity.Order, error) {
 	order, err := l.orderRepository.Get(ctx, id)
 	if err != nil {
@@ -164,6 +150,7 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 			return ErrInvalidStatus
 		}
 
+		order.Status = status
 		err = l.orderRepository.SetStatus(ctx, id, status)
 		return err
 	})
@@ -171,7 +158,29 @@ func (l *lomsService) UpdateStatus(ctx context.Context, id int64, status entity.
 		return nil, err
 	}
 
+	err = l.sendNotification(ctx, order)
+	if err != nil {
+		return nil, err
+	}
+
 	return order, nil
+}
+
+func (l *lomsService) sendNotification(ctx context.Context, order *entity.Order) error {
+	fmt.Println("sending notification", order)
+
+	key := strconv.FormatInt(order.ID, 10) + "_" + string(order.Status)
+	body := &port.Notification{
+		OrderID: order.ID,
+		UserID:  order.UserID,
+		Status:  port.FromOrderStatus(order.Status),
+	}
+
+	jsonBody, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return l.outboxRepository.SendMessage(ctx, key, entity.KindNotification, jsonBody)
 }
 
 func (l *lomsService) validateStatusChange(oldStatus entity.OrderStatus, newStatus entity.OrderStatus) bool {

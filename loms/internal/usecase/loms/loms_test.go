@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -13,6 +14,44 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
+
+func expectNotification(
+	t *testing.T,
+	mocks *Mocks,
+	orderID int64,
+	userID int64,
+	status port.OrderStatus,
+) {
+	t.Helper()
+
+	key := strconv.FormatInt(orderID, 10) + "_" + string(status)
+
+	mocks.outboxRepository.EXPECT().
+		SendMessage(
+			gomock.Any(),
+			key,
+			entity.KindNotification,
+			gomock.Any(),
+		).
+		DoAndReturn(func(
+			ctx context.Context,
+			gotKey string,
+			kind entity.Kind,
+			msg []byte,
+		) error {
+			var notif port.Notification
+
+			err := json.Unmarshal(msg, &notif)
+			require.NoError(t, err)
+
+			require.Equal(t, orderID, notif.OrderID)
+			require.Equal(t, userID, notif.UserID)
+			require.Equal(t, status, notif.Status)
+
+			return nil
+		}).
+		Times(1)
+}
 
 func TestCreateOk(t *testing.T) {
 	service, mocks := createLOMSService(t)
@@ -47,20 +86,7 @@ func TestCreateOk(t *testing.T) {
 		}).
 		Times(1)
 
-	mocks.outboxRepository.EXPECT().
-		SendMessage(gomock.Any(), "1_awaiting_payment", entity.KindNotification, gomock.Any()).
-		DoAndReturn(func(ctx context.Context, key string, kind entity.Kind, msg []byte) error {
-			var notif port.Notification
-			err := json.Unmarshal(msg, &notif)
-			require.NoError(t, err)
-
-			require.Equal(t, int64(1), notif.OrderID)
-			require.Equal(t, int64(123), notif.UserID)
-			require.Equal(t, port.OrderStatusAwaitingPayment, notif.Status)
-
-			return nil
-		}).
-		Times(1)
+	expectNotification(t, mocks, 1, 123, port.OrderStatusAwaitingPayment)
 
 	order, err := service.Create(context.Background(), 123, items)
 	require.NoError(t, err)
@@ -281,6 +307,8 @@ func TestUpdateStatusOk(t *testing.T) {
 		Return(nil).
 		Times(1)
 
+	expectNotification(t, mocks, 1, 100, port.OrderStatusPaid)
+
 	got, err := service.UpdateStatus(context.Background(), 1, entity.StatusPaid)
 	require.NoError(t, err)
 	require.Equal(t, order, got)
@@ -365,6 +393,8 @@ func TestPayCallsUpdateStatus(t *testing.T) {
 		Return(nil).
 		Times(1)
 
+	expectNotification(t, mocks, 1, 100, port.OrderStatusPaid)
+
 	got, err := service.Pay(context.Background(), 1)
 	require.NoError(t, err)
 	require.Equal(t, order, got)
@@ -402,6 +432,8 @@ func TestCancelOk(t *testing.T) {
 		Release(gomock.Any(), uint32(2), uint32(20)).
 		Return(nil).
 		Times(1)
+
+	expectNotification(t, mocks, 1, 100, port.OrderStatusCancelled)
 
 	got, err := service.Cancel(context.Background(), 1)
 	require.NoError(t, err)
@@ -453,6 +485,8 @@ func TestCancelReleaseError(t *testing.T) {
 		Release(gomock.Any(), uint32(1), uint32(10)).
 		Return(expectedErr).
 		Times(1)
+
+	expectNotification(t, mocks, 1, 100, port.OrderStatusCancelled)
 
 	got, err := service.Cancel(context.Background(), 1)
 	require.Nil(t, got)
