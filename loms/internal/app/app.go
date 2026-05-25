@@ -73,7 +73,7 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 	notificationPublisher := notificationskafka.NewPublisher(kafkaBrokers, cfg.Kafka.Topic)
 
 	defer func() {
-		if err := notificationPublisher.Close(); err != nil {
+		if err = notificationPublisher.Close(); err != nil {
 			logger.Error("close kafka notifications publisher", zap.Error(err))
 		}
 	}()
