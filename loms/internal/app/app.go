@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	notificationsclient "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/adapter/notifications/grpc"
+	notificationskafka "github.com/igoroutine-courses/microservices.ecommerce.loms/internal/adapter/notifications/kafka"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/config"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller"
 	"github.com/igoroutine-courses/microservices.ecommerce.loms/internal/controller/loms"
@@ -64,21 +64,21 @@ func Run(logger *zap.Logger, cfg *config.Config) {
 
 	transactor := transactor.NewTransactor(logger, dbPool)
 
-	notificationsConnection, err := grpc.NewClient(
-		cfg.Clients.NotificationsGrpcAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-	)
+	kafkaBrokers := cfg.KafkaBrokerAddrs()
 
-	if err != nil {
-		logger.Fatal("failed to connect to server", zap.Error(err))
-		return
+	if len(kafkaBrokers) == 0 {
+		logger.Fatal("no kafka brokers configured (KAFKA_BROKERS)")
 	}
 
-	defer notificationsConnection.Close()
+	notificationPublisher := notificationskafka.NewPublisher(kafkaBrokers, cfg.Kafka.Topic)
 
-	notificationClient := notificationsclient.NewNotificationsClient(notificationsConnection)
+	defer func() {
+		if err := notificationPublisher.Close(); err != nil {
+			logger.Error("close kafka notifications publisher", zap.Error(err))
+		}
+	}()
 
-	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo, transactor, outboxRepo, notificationClient)
+	lomsService := lomsusecase.NewLomsService(lomsRepo, stocksRepo, transactor, outboxRepo, notificationPublisher)
 	productService := productusecase.NewProductService(productRepo, transactor)
 	stocksService := stocksusecase.NewStocksService(stocksRepo, productRepo, transactor)
 

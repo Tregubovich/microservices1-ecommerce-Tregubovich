@@ -26,6 +26,7 @@ func NewSender(cfg *config.Config) *Sender {
 }
 
 func (s *Sender) Send(ctx context.Context, payload *port.CallbackPayload) error {
+	fmt.Println("sender.Send")
 	callbackAddr := strings.TrimSpace(s.cfg.Clients.CallbackAddr)
 	if callbackAddr == "" {
 		return nil
